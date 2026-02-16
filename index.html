@@ -1,0 +1,3092 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ニマタク 大会管理システム</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary: #FF6B35;
+            --primary-dark: #E85A2A;
+            --secondary: #004E89;
+            --bg: #F7F9FC;
+            --card: #FFFFFF;
+            --text: #1A1A2E;
+            --text-light: #6B7280;
+            --border: #E5E7EB;
+            --success: #10B981;
+            --warning: #F59E0B;
+            --danger: #EF4444;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding-bottom: 80px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, var(--secondary) 0%, #003A6B 100%);
+            color: white;
+            padding: 1.5rem 1rem 1rem;
+            box-shadow: var(--shadow-lg);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 900;
+            text-align: center;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+        }
+
+        /* ステップインジケータ */
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            max-width: 600px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .step-indicator::before {
+            content: '';
+            position: absolute;
+            top: 18px;
+            left: 10%;
+            right: 10%;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.3);
+            z-index: 0;
+        }
+
+        .step {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            position: relative;
+            z-index: 1;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .step-circle {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.875rem;
+            transition: all 0.3s;
+        }
+
+        .step.active .step-circle {
+            background: var(--primary);
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.2);
+            transform: scale(1.1);
+        }
+
+        .step.completed .step-circle {
+            background: var(--success);
+            border-color: var(--success);
+        }
+
+        .step.completed .step-circle::before {
+            content: '✓';
+            font-size: 1rem;
+        }
+
+        .step-label {
+            font-size: 0.7rem;
+            font-weight: 500;
+            opacity: 0.8;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .step.active .step-label {
+            opacity: 1;
+            font-weight: 700;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+
+        .phase-header {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: var(--shadow);
+            border-left: 4px solid var(--primary);
+        }
+
+        .phase-title {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: var(--secondary);
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .phase-icon {
+            font-size: 1.75rem;
+        }
+
+        .phase-description {
+            color: var(--text-light);
+            font-size: 0.95rem;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            box-shadow: var(--shadow);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--secondary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: var(--primary);
+            border-radius: 2px;
+        }
+        
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.875rem 1.5rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s;
+            box-shadow: var(--shadow);
+            font-family: 'Noto Sans JP', sans-serif;
+        }
+        
+        .btn:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn-secondary {
+            background: white;
+            color: var(--secondary);
+            border: 2px solid var(--secondary);
+        }
+
+        .btn-success {
+            background: var(--success);
+        }
+        
+        .btn-small {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            width: auto;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-group .btn {
+            flex: 1;
+            min-width: 150px;
+        }
+        
+        .input-group {
+            margin-bottom: 1rem;
+        }
+        
+        .input-label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text);
+            font-size: 0.95rem;
+        }
+
+        .required {
+            color: var(--danger);
+            margin-left: 0.25rem;
+        }
+        
+        input[type="text"],
+        input[type="number"],
+        input[type="date"],
+        input[type="time"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 0.875rem;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: 'Noto Sans JP', sans-serif;
+            transition: all 0.2s;
+            background: white;
+        }
+        
+        input:focus,
+        textarea:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.1);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .radio-option {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .radio-option input[type="radio"] {
+            display: none;
+        }
+
+        .radio-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+            background: white;
+            text-align: center;
+        }
+
+        .radio-option input[type="radio"]:checked + .radio-label {
+            border-color: var(--primary);
+            background: rgba(255, 107, 53, 0.05);
+            color: var(--primary);
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            background: var(--bg);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .checkbox-group:hover {
+            background: rgba(0, 78, 137, 0.05);
+            border-color: var(--primary);
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .checkbox-label {
+            font-weight: 600;
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .info-box {
+            background: rgba(0, 78, 137, 0.05);
+            border-left: 4px solid var(--secondary);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            color: var(--text-light);
+        }
+
+        .warning-box {
+            background: rgba(245, 158, 11, 0.05);
+            border-left: 4px solid var(--warning);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+
+        .success-box {
+            background: rgba(16, 185, 129, 0.05);
+            border-left: 4px solid var(--success);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+
+        /* 大会リスト */
+        .tournament-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .tournament-card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 1.25rem;
+            box-shadow: var(--shadow);
+            transition: all 0.2s;
+            border: 2px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .tournament-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+            border-color: var(--primary);
+        }
+
+        .tournament-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .tournament-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+
+        .tournament-info span {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: var(--text-light);
+        }
+
+        .empty-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        /* メンバーリスト */
+        .member-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .member-item {
+            background: var(--bg);
+            padding: 1rem;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+        }
+
+        .member-item:hover {
+            background: rgba(0, 78, 137, 0.05);
+        }
+
+        .member-info {
+            flex: 1;
+        }
+
+        .member-name {
+            font-weight: 700;
+            color: var(--text);
+            font-size: 1.05rem;
+        }
+
+        .member-participating {
+            font-size: 0.875rem;
+            color: var(--text-light);
+            margin-top: 0.25rem;
+        }
+
+        .member-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .icon-btn {
+            background: white;
+            border: 2px solid var(--border);
+            color: var(--text);
+            padding: 0.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 1rem;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .icon-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .icon-btn.delete:hover {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        /* モーダル */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            animation: fadeIn 0.2s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--secondary);
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .modal-footer {
+            padding: 1rem 1.5rem;
+            border-top: 2px solid var(--border);
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        /* テキストエリアプレビュー */
+        .preview-box {
+            background: var(--bg);
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            font-size: 0.95rem;
+            white-space: pre-wrap;
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .copy-btn {
+            margin-top: 1rem;
+        }
+
+        /* 精算サマリー */
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            background: var(--bg);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .summary-row:hover {
+            background: rgba(0, 78, 137, 0.05);
+        }
+
+        .summary-row.checked {
+            background: rgba(16, 185, 129, 0.05);
+        }
+
+        .summary-name {
+            font-weight: 700;
+        }
+
+        .summary-amount {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-right: 0.5rem;
+        }
+
+        .summary-check {
+            color: var(--success);
+            font-size: 1.25rem;
+        }
+
+        /* 統計カード */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, var(--secondary) 0%, #003A6B 100%);
+            color: white;
+            padding: 1.25rem;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            opacity: 0.9;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 900;
+        }
+
+        /* Canvas */
+        #imageCanvas {
+            display: none;
+            max-width: 100%;
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            margin: 1rem 0;
+        }
+
+        /* ヒーローセクション - 改善 */
+        .hero-section {
+            background: linear-gradient(135deg, var(--secondary) 0%, #003A6B 100%);
+            color: white;
+            padding: 2.5rem 1rem;
+            text-align: center;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .hero-title {
+            font-size: 1.75rem;
+            font-weight: 900;
+            margin-bottom: 0.75rem;
+        }
+
+        .hero-description {
+            font-size: 1rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-cta {
+            background: var(--primary);
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: var(--shadow);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .hero-cta:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .hero-cta:active {
+            transform: translateY(0);
+        }
+
+        /* 成績記録用スタイル */
+        .form-row {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        .message-preview {
+            background: #F7F9FC;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            padding: 1.25rem;
+            font-family: monospace;
+            font-size: 0.9rem;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin-bottom: 1rem;
+            color: var(--text);
+        }
+
+        /* チェックボックスラベル */
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 0.5rem;
+            background: #F7F9FC;
+        }
+
+        .checkbox-label:hover {
+            background: #E5E7EB;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .checkbox-label span {
+            font-weight: 500;
+        }
+
+        /* 打ち上げメンバー行 */
+        .afterparty-member-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 0.5rem;
+            padding: 0.75rem;
+            background: #F7F9FC;
+            border-radius: 8px;
+        }
+
+        .afterparty-member-row:hover {
+            background: #E5E7EB;
+        }
+    </style>
+</head>
+<body>
+    <!-- ヘッダー -->
+    <div class="header">
+        <h1>🏓 ニマタク 大会管理</h1>
+        <div class="step-indicator" id="stepIndicator" style="display: none;">
+            <div class="step active" data-phase="1">
+                <div class="step-circle">1</div>
+                <div class="step-label">大会情報</div>
+            </div>
+            <div class="step" data-phase="2">
+                <div class="step-circle">2</div>
+                <div class="step-label">費用設定</div>
+            </div>
+            <div class="step" data-phase="3">
+                <div class="step-circle">3</div>
+                <div class="step-label">案内作成</div>
+            </div>
+            <div class="step" data-phase="4">
+                <div class="step-circle">4</div>
+                <div class="step-label">メンバー</div>
+            </div>
+            <div class="step" data-phase="5">
+                <div class="step-circle">5</div>
+                <div class="step-label">編成</div>
+            </div>
+            <div class="step" data-phase="6">
+                <div class="step-circle">6</div>
+                <div class="step-label">成績記録</div>
+            </div>
+            <div class="step" data-phase="7">
+                <div class="step-circle">7</div>
+                <div class="step-label">精算</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <div class="container">
+        <!-- 大会リスト画面 -->
+        <div id="tournamentListView">
+            <div class="hero-section">
+                <div class="hero-title">🏆 大会を登録しよう！</div>
+                <div class="hero-description">新しい大会を登録して、メンバー管理や精算を簡単に</div>
+                <button class="hero-cta" onclick="showTournamentRegistration()">
+                    <span>➕</span>
+                    <span>新しい大会を登録</span>
+                </button>
+            </div>
+
+            <div class="card">
+                <div class="section-title">メンバー管理</div>
+                <div class="info-box">
+                    💡 登録メンバーから、大会ごとに参加者を選択できます
+                </div>
+                <button class="btn btn-secondary" onclick="showMemberManagement()">
+                    👥 メンバーを管理（現在 <span id="memberCount">0</span>名）
+                </button>
+            </div>
+
+            <div class="card">
+                <div class="section-title">登録済みの大会</div>
+                <div id="tournamentListContainer">
+                    <div class="empty-state">
+                        <div class="empty-icon">📋</div>
+                        <p>まだ大会が登録されていません</p>
+                        <p style="font-size: 0.875rem; margin-top: 0.5rem;">上のボタンから大会を登録しましょう！</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- メンバー管理画面 -->
+        <div id="memberManagementView" class="hidden">
+            <div class="phase-header">
+                <div class="phase-title">
+                    <span class="phase-icon">👥</span>
+                    <span>メンバー管理</span>
+                </div>
+                <div class="phase-description">大会に参加する可能性のあるメンバーを登録してください</div>
+            </div>
+
+            <div class="card">
+                <div class="input-group">
+                    <label class="input-label">メンバー名</label>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="globalMemberName" placeholder="名前を入力" style="flex: 1;">
+                        <button class="btn btn-small" onclick="addGlobalMember()">追加</button>
+                    </div>
+                </div>
+
+                <div id="globalMemberListContainer">
+                    <!-- グローバルメンバーリストがここに表示されます -->
+                </div>
+
+                <button class="btn btn-secondary" onclick="backToTournamentList()" style="margin-top: 1rem;">
+                    ← 戻る
+                </button>
+            </div>
+        </div>
+
+        <!-- フェーズ1: 大会情報入力 -->
+        <div id="phase1" class="hidden">
+            <div class="phase-header">
+                <div class="phase-title">
+                    <span class="phase-icon">📋</span>
+                    <span>大会情報を入力</span>
+                </div>
+                <div class="phase-description">大会の基本情報を入力してください</div>
+            </div>
+
+            <div class="card">
+                <div class="input-group">
+                    <label class="input-label">大会名<span class="required">*</span></label>
+                    <input type="text" id="tournamentName" placeholder="例：茨木市2人団体">
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">開催日<span class="required">*</span></label>
+                    <input type="date" id="tournamentDate">
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">大会種別<span class="required">*</span></label>
+                    <div class="radio-group">
+                        <div class="radio-option">
+                            <input type="radio" id="typeSingles" name="tournamentType" value="singles">
+                            <label class="radio-label" for="typeSingles">シングルス</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="typeDoubles" name="tournamentType" value="doubles">
+                            <label class="radio-label" for="typeDoubles">ダブルス</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="typeTeam2" name="tournamentType" value="team2">
+                            <label class="radio-label" for="typeTeam2">2人団体</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="typeTeam4_2w2s" name="tournamentType" value="team4_2w2s">
+                            <label class="radio-label" for="typeTeam4_2w2s">4人団体<br>(複2単2)</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="typeTeam4_1w4s" name="tournamentType" value="team4_1w4s">
+                            <label class="radio-label" for="typeTeam4_1w4s">4人団体<br>(複1単4)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">場所（住所）</label>
+                    <input type="text" id="tournamentLocation" placeholder="例：茨木市総合体育館">
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">開会式時刻</label>
+                    <input type="time" id="openingTime">
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-secondary" onclick="backToTournamentList()">💾 保存して戻る</button>
+                    <button class="btn" onclick="nextPhase(2)">次へ：費用設定</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- フェーズ2: 費用設定 -->
+        <div id="phase2" class="hidden">
+            <div class="phase-header">
+                <div class="phase-title">
+                    <span class="phase-icon">💰</span>
+                    <span>費用設定</span>
+                </div>
+                <div class="phase-description">大会参加費用を設定してください</div>
+            </div>
+
+            <div class="card">
+                <div class="info-box">
+                    💡 練習ボール代（一人200円）は自動で含まれます
+                </div>
+
+                <div id="feeSettingsContainer">
+                    <!-- 費用設定フォームがここに表示されます -->
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-secondary" onclick="backToTournamentList()">💾 保存して戻る</button>
+                    <button class="btn btn-secondary" onclick="prevPhase(1)">戻る</button>
+                    <button class="btn" onclick="nextPhase(3)">次へ：案内作成</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- フェーズ3: 案内文作成 -->
+        <div id="phase3" class="hidden">
+            <div class="phase-header">
+                <div class="phase-title">
+                    <span class="phase-icon">📢</span>
+                    <span>案内文作成</span>
+                </div>
+                <div class="phase-description">参加者への案内文を確認してコピーしてください</div>
+            </div>
+
+            <div class="card">
+                <div class="section-title">参加確認用案内文</div>
+                <div class="preview-box" id="announcementPreview"></div>
+                <button class="btn copy-btn" onclick="copyAnnouncement()">📋 案内文をコピー</button>
+
+                <div class="btn-group" style="margin-top: 1.5rem;">
+                    <button class="btn btn-secondary" onclick="backToTournamentList()">💾 保存して戻る</button>
+                    <button class="btn btn-secondary" onclick="prevPhase(2)">戻る</button>
+                    <button class="btn" onclick="nextPhase(4)">次へ：メンバー選択</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- フェーズ4: メンバー選択 -->
+        <div id="phase4" class="hidden">
+            <div class="phase-header">
+                <div class="phase-title">
+                    <span class="phase-icon">✅</span>
+                    <span>参加メンバー選択</span>
+                </div>
+                <div class="phase-description">この大会に参加するメンバーを選択してください</div>
+            </div>
+
+            <div class="card">
+                <div class="info-box">
+                    💡 チェックを入れたメンバーが参加者として登録されます
+                </div>
+
+                <div id="memberSelectionContainer">
+                    <!-- メンバー選択チェックボックスがここに表示されます -->
+                </div>
+
+                <div class="btn-group" style="margin-top: 1.5rem;">
+                    <button class="btn btn-secondary" onclick="backToTournamentList()">💾 保存して戻る</button>
+                    <button class="btn btn-secondary" onclick="prevPhase(3)">戻る</button>
+                    <button class="btn" onclick="nextPhase(5)">次へ：チーム/ペア編成</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- フェーズ5: チーム/ペア編成 -->
+        <div id="phase5" class="hidden">
+            <div class="phase-header">
+                <div class="phase-title">
+                    <span class="phase-icon">👥</span>
+                    <span>チーム/ペア編成</span>
+                </div>
+                <div class="phase-description">参加メンバーでチーム・ペアを編成してください</div>
+            </div>
+
+            <div class="card">
+                <div id="teamFormationContainer">
+                    <!-- チーム/ペア編成フォームがここに表示されます -->
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-secondary" onclick="backToTournamentList()">💾 保存して戻る</button>
+                    <button class="btn btn-secondary" onclick="prevPhase(4)">戻る</button>
+                    <button class="btn" onclick="nextPhase(6)">次へ：成績記録</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- フェーズ6: 成績記録 & 打ち上げ費用 -->
+        <div id="phase6" class="hidden">
+            <div class="phase-header">
+                <div class="phase-title">
+                    <span class="phase-icon">🏅</span>
+                    <span>成績記録 & 打ち上げ費用</span>
+                </div>
+                <div class="phase-description">大会終了後、結果と打ち上げ費用を記録してください（どちらもオプション）</div>
+            </div>
+
+            <div class="card">
+                <div class="info-box">
+                    💡 成績記録と打ち上げ費用は省略できます。精算のみの場合は「次へ」を押してください
+                </div>
+
+                <div id="resultsContainer">
+                    <!-- 成績入力フォームがここに表示されます -->
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-secondary" onclick="backToTournamentList()">💾 保存して戻る</button>
+                    <button class="btn btn-secondary" onclick="prevPhase(5)">戻る</button>
+                    <button class="btn" onclick="nextPhase(7)">次へ：精算</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- フェーズ7: 精算 -->
+        <div id="phase7" class="hidden">
+            <div class="phase-header">
+                <div class="phase-title">
+                    <span class="phase-icon">💴</span>
+                    <span>精算</span>
+                </div>
+                <div class="phase-description">参加者の費用を確認して精算しましょう</div>
+            </div>
+
+            <div class="card">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">参加人数</div>
+                        <div class="stat-value" id="totalParticipants">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">合計金額</div>
+                        <div class="stat-value" id="totalAmount">¥0</div>
+                    </div>
+                </div>
+
+                <div class="section-title">精算リスト</div>
+                <div class="info-box">
+                    💡 タップすると支払い済みにマークできます
+                </div>
+                <div id="summaryList"></div>
+            </div>
+
+            <div class="card">
+                <div class="section-title">精算メッセージ</div>
+                <div class="preview-box" id="settlementMessagePreview"></div>
+                <button class="btn copy-btn" onclick="copySettlementMessage()">📋 精算文をコピー</button>
+            </div>
+
+            <div class="card">
+                <div class="section-title">精算画像生成</div>
+                <button class="btn btn-secondary" onclick="generateImage()">🖼️ 画像を生成</button>
+                <canvas id="imageCanvas"></canvas>
+                <button class="btn btn-success hidden" id="downloadBtn" onclick="downloadImage()">💾 画像をダウンロード</button>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="backToTournamentList()">💾 保存して戻る</button>
+                <button class="btn btn-secondary" onclick="prevPhase(6)">戻る</button>
+                <button class="btn btn-success" onclick="completeTournament()">✅ 大会完了</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- グローバルメンバー編集モーダル -->
+    <div id="editMemberModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">メンバー情報を編集</div>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label class="input-label">メンバー名</label>
+                    <input type="text" id="editMemberName">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeEditModal()">キャンセル</button>
+                <button class="btn" onclick="saveEditedMember()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tournaments = [];
+        let globalMembers = []; // グローバルメンバーマスタ
+        let currentTournamentId = null;
+        let currentPhase = 0;
+        let editingMemberId = null;
+
+        // クリップボードへのコピー用フォールバック関数
+        function fallbackCopyText(text, label) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.top = "-999px";
+            textArea.style.left = "-999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    alert(`📋 ${label}をコピーしました！`);
+                } else {
+                    alert(`❌ コピーに失敗しました。手動でコピーしてください。`);
+                }
+            } catch (err) {
+                alert(`❌ コピーに失敗しました。手動でコピーしてください。`);
+            }
+            
+            document.body.removeChild(textArea);
+        }
+
+        // 初期化
+        function init() {
+            loadData();
+            renderTournamentList();
+        }
+
+        // データ読み込み
+        function loadData() {
+            const savedTournaments = localStorage.getItem('nimataku_tournaments');
+            if (savedTournaments) {
+                tournaments = JSON.parse(savedTournaments);
+            }
+            
+            const savedMembers = localStorage.getItem('nimataku_global_members');
+            if (savedMembers) {
+                globalMembers = JSON.parse(savedMembers);
+            } else {
+                // 初期メンバーデータ（エクセルの「ひな形」シートから）
+                globalMembers = [
+                    { "id": "1000", "name": "生越 拓郎" },
+                    { "id": "1001", "name": "永成 駿介" },
+                    { "id": "1002", "name": "小橋 由知" },
+                    { "id": "1003", "name": "榎本 裕太" },
+                    { "id": "1004", "name": "鎌迫 広樹" },
+                    { "id": "1005", "name": "岡田 将大" },
+                    { "id": "1006", "name": "岡畑 達也" },
+                    { "id": "1007", "name": "原田" },
+                    { "id": "1008", "name": "蒔田 瑞貴" },
+                    { "id": "1009", "name": "高崎 智也" },
+                    { "id": "1010", "name": "篠原 優太" },
+                    { "id": "1011", "name": "金井 悠柊" },
+                    { "id": "1012", "name": "佐々木 伸衡" },
+                    { "id": "1013", "name": "住江 駆琉" },
+                    { "id": "1014", "name": "田邊 俊樹" },
+                    { "id": "1015", "name": "引本 直輝" },
+                    { "id": "1016", "name": "村田 涼" },
+                    { "id": "1017", "name": "澤田 健太" },
+                    { "id": "1018", "name": "奥村 元紀" }
+                ];
+                // 初期データを保存
+                saveData();
+            }
+        }
+
+        // データ保存
+        function saveData() {
+            localStorage.setItem('nimataku_tournaments', JSON.stringify(tournaments));
+            localStorage.setItem('nimataku_global_members', JSON.stringify(globalMembers));
+        }
+
+        // 苗字のみを取得（フェーズ5以降用）
+        function getLastName(fullName) {
+            if (!fullName) return '';
+            // スペースで分割して最初の部分を返す
+            const parts = fullName.split(/\s+/);
+            return parts[0];
+        }
+
+        // 大会リスト表示
+        function renderTournamentList() {
+            const container = document.getElementById('tournamentListContainer');
+            
+            // メンバー数を更新
+            const memberCountEl = document.getElementById('memberCount');
+            if (memberCountEl) {
+                memberCountEl.textContent = globalMembers.length;
+            }
+            
+            if (tournaments.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📋</div>
+                        <p>まだ大会が登録されていません</p>
+                        <p style="font-size: 0.875rem; margin-top: 0.5rem;">上のボタンから大会を登録しましょう！</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="tournament-list">
+                    ${tournaments.map(t => {
+                        const typeLabels = {
+                            'singles': 'シングルス',
+                            'doubles': 'ダブルス',
+                            'team2': '2人団体',
+                            'team4_2w2s': '4人団体（複2単2）',
+                            'team4_1w4s': '4人団体（複1単4）'
+                        };
+                        
+                        return `
+                            <div class="tournament-card">
+                                <div onclick="openTournament('${t.id}')" style="flex: 1; cursor: pointer;">
+                                    <div class="tournament-name">${t.name}</div>
+                                    <div class="tournament-info">
+                                        <span>📅 ${t.date}</span>
+                                        <span>🏓 ${typeLabels[t.type] || '未設定'}</span>
+                                        <span>👥 ${t.members.length}名登録</span>
+                                    </div>
+                                </div>
+                                <button class="btn btn-danger btn-small" onclick="event.stopPropagation(); deleteTournament('${t.id}')" style="margin-left: 1rem;">
+                                    🗑️ 削除
+                                </button>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        // 大会登録画面表示
+        function showTournamentRegistration() {
+            currentTournamentId = Date.now().toString();
+            currentPhase = 1;
+            
+            const newTournament = {
+                id: currentTournamentId,
+                name: '',
+                date: '',
+                type: '',
+                location: '',
+                openingTime: '',
+                members: [],
+                fees: {
+                    singles: 0,
+                    doublesPerPair: 0,
+                    teamPerTeam: 0,
+                    associationFee: 0
+                }
+            };
+            
+            tournaments.push(newTournament);
+            saveData();
+            
+            showPhase(1);
+        }
+
+        // 大会を開く
+        function openTournament(tournamentId) {
+            currentTournamentId = tournamentId;
+            currentPhase = 1;
+            
+            const tournament = tournaments.find(t => t.id === tournamentId);
+            if (!tournament) return;
+
+            // フォームに値を設定
+            document.getElementById('tournamentName').value = tournament.name || '';
+            document.getElementById('tournamentDate').value = tournament.date || '';
+            document.getElementById('tournamentLocation').value = tournament.location || '';
+            document.getElementById('openingTime').value = tournament.openingTime || '';
+            
+            if (tournament.type) {
+                const radioId = {
+                    'singles': 'typeSingles',
+                    'doubles': 'typeDoubles',
+                    'team2': 'typeTeam2',
+                    'team4_2w2s': 'typeTeam4_2w2s',
+                    'team4_1w4s': 'typeTeam4_1w4s'
+                }[tournament.type];
+                
+                if (radioId) {
+                    document.getElementById(radioId).checked = true;
+                }
+            }
+
+            showPhase(1);
+        }
+
+        // フェーズ表示
+        function showPhase(phase) {
+            currentPhase = phase;
+            
+            // すべてのビューを非表示
+            document.getElementById('tournamentListView').classList.add('hidden');
+            document.getElementById('memberManagementView').classList.add('hidden');
+            for (let i = 1; i <= 7; i++) {
+                document.getElementById(`phase${i}`).classList.add('hidden');
+            }
+            
+            // 現在のフェーズを表示
+            document.getElementById(`phase${phase}`).classList.remove('hidden');
+            document.getElementById('stepIndicator').style.display = 'flex';
+            
+            // ステップインジケータ更新
+            updateStepIndicator(phase);
+            
+            // フェーズ固有の処理（新しいフロー）
+            if (phase === 2) renderFeePhase();
+            if (phase === 3) renderAnnouncementPhase();
+            if (phase === 4) renderMemberPhase();
+            if (phase === 5) renderTeamFormationPhase();
+            if (phase === 6) renderResultsPhase();
+            if (phase === 7) renderSettlementPhase();
+            
+            window.scrollTo(0, 0);
+        }
+
+        // ステップインジケータ更新
+        function updateStepIndicator(phase) {
+            const steps = document.querySelectorAll('.step');
+            steps.forEach((step, index) => {
+                const stepNum = index + 1;
+                step.classList.remove('active', 'completed');
+                
+                if (stepNum === phase) {
+                    step.classList.add('active');
+                } else if (stepNum < phase) {
+                    step.classList.add('completed');
+                }
+            });
+        }
+
+        // 次のフェーズへ
+        function nextPhase(nextPhaseNum) {
+            saveTournamentData();
+            showPhase(nextPhaseNum);
+        }
+
+        // 前のフェーズへ
+        function prevPhase(prevPhaseNum) {
+            saveTournamentData();
+            showPhase(prevPhaseNum);
+        }
+
+        // 大会リストに戻る
+        function backToTournamentList() {
+            saveTournamentData();
+            currentTournamentId = null;
+            currentPhase = 0;
+            
+            document.getElementById('stepIndicator').style.display = 'none';
+            document.getElementById('memberManagementView').classList.add('hidden');
+            for (let i = 1; i <= 7; i++) {
+                document.getElementById(`phase${i}`).classList.add('hidden');
+            }
+            document.getElementById('tournamentListView').classList.remove('hidden');
+            
+            renderTournamentList();
+            window.scrollTo(0, 0);
+        }
+
+        // 大会削除
+        function deleteTournament(tournamentId) {
+            const tournament = tournaments.find(t => t.id === tournamentId);
+            if (!tournament) return;
+
+            if (confirm(`「${tournament.name}」を削除しますか？\nこの操作は取り消せません。`)) {
+                tournaments = tournaments.filter(t => t.id !== tournamentId);
+                saveData();
+                renderTournamentList();
+                alert('✅ 大会を削除しました');
+            }
+        }
+
+        // メンバー管理画面を表示
+        function showMemberManagement() {
+            document.getElementById('tournamentListView').classList.add('hidden');
+            document.getElementById('memberManagementView').classList.remove('hidden');
+            renderGlobalMemberList();
+            window.scrollTo(0, 0);
+        }
+
+        // グローバルメンバーリスト表示
+        function renderGlobalMemberList() {
+            const container = document.getElementById('globalMemberListContainer');
+            
+            if (globalMembers.length === 0) {
+                container.innerHTML = `
+                    <div class="info-box" style="margin-top: 1rem;">
+                        メンバーを追加してください
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="section-title" style="margin-top: 1rem;">登録メンバー (${globalMembers.length}名)</div>
+                <div class="member-list">
+                    ${globalMembers.map(m => `
+                        <div class="member-item">
+                            <div class="member-info">
+                                <div class="member-name">${m.name}</div>
+                            </div>
+                            <div class="member-actions">
+                                <button class="icon-btn" onclick="editGlobalMember('${m.id}')" title="編集">✏️</button>
+                                <button class="icon-btn delete" onclick="deleteGlobalMember('${m.id}')" title="削除">🗑️</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // グローバルメンバー追加
+        function addGlobalMember() {
+            const nameInput = document.getElementById('globalMemberName');
+            const name = nameInput.value.trim();
+            
+            if (!name) {
+                alert('名前を入力してください');
+                return;
+            }
+
+            const member = {
+                id: Date.now().toString(),
+                name: name
+            };
+
+            globalMembers.push(member);
+            saveData();
+            
+            nameInput.value = '';
+            renderGlobalMemberList();
+        }
+
+        // グローバルメンバー編集
+        function editGlobalMember(memberId) {
+            const member = globalMembers.find(m => m.id === memberId);
+            if (!member) return;
+
+            editingMemberId = memberId;
+            document.getElementById('editMemberName').value = member.name;
+            
+            document.getElementById('editMemberModal').classList.add('show');
+        }
+
+        // グローバルメンバー削除
+        function deleteGlobalMember(memberId) {
+            if (!confirm('このメンバーを削除しますか？\n※ 既存の大会からも削除されます')) return;
+
+            globalMembers = globalMembers.filter(m => m.id !== memberId);
+            
+            // 既存の大会からも削除
+            tournaments.forEach(tournament => {
+                tournament.members = tournament.members.filter(m => m.globalId !== memberId);
+            });
+            
+            saveData();
+            renderGlobalMemberList();
+        }
+
+        // 大会データ保存
+        function saveTournamentData() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            // フェーズ1のデータ
+            tournament.name = document.getElementById('tournamentName').value;
+            tournament.date = document.getElementById('tournamentDate').value;
+            tournament.location = document.getElementById('tournamentLocation').value;
+            tournament.openingTime = document.getElementById('openingTime').value;
+            
+            const selectedType = document.querySelector('input[name="tournamentType"]:checked');
+            if (selectedType) {
+                tournament.type = selectedType.value;
+            }
+
+            saveData();
+        }
+
+        // 編集保存（グローバルメンバー用）
+        function saveEditedMember() {
+            const member = globalMembers.find(m => m.id === editingMemberId);
+            if (!member) return;
+
+            member.name = document.getElementById('editMemberName').value.trim();
+
+            // 既存の大会のメンバー名も更新
+            tournaments.forEach(tournament => {
+                const tournamentMember = tournament.members.find(m => m.globalId === editingMemberId);
+                if (tournamentMember) {
+                    tournamentMember.name = member.name;
+                }
+            });
+
+            saveData();
+            closeEditModal();
+            renderGlobalMemberList();
+        }
+
+        // モーダルを閉じる
+        function closeEditModal() {
+            document.getElementById('editMemberModal').classList.remove('show');
+            editingMemberId = null;
+        }
+
+        // メンバー選択フェーズ表示
+        function renderMemberPhase() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const container = document.getElementById('memberSelectionContainer');
+            
+            if (globalMembers.length === 0) {
+                container.innerHTML = `
+                    <div class="warning-box">
+                        ⚠️ メンバーが登録されていません。<br>
+                        トップページの「メンバーを管理」から先にメンバーを登録してください。
+                    </div>
+                `;
+                return;
+            }
+
+            // 大会に紐付いているメンバーのIDリストを取得
+            const selectedMemberIds = tournament.members.map(m => m.globalId);
+
+            container.innerHTML = `
+                <div class="section-title">メンバー選択 (${globalMembers.length}名中${selectedMemberIds.length}名選択)</div>
+                <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    ${globalMembers.map(m => `
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="member_${m.id}" 
+                                   ${selectedMemberIds.includes(m.id) ? 'checked' : ''}
+                                   onchange="toggleMemberSelection('${m.id}')">
+                            <label class="checkbox-label" for="member_${m.id}">${m.name}</label>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // メンバー選択切り替え
+        function toggleMemberSelection(globalMemberId) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const globalMember = globalMembers.find(m => m.id === globalMemberId);
+            if (!globalMember) return;
+
+            const existingIndex = tournament.members.findIndex(m => m.globalId === globalMemberId);
+
+            if (existingIndex >= 0) {
+                // 既に選択されている場合は削除
+                tournament.members.splice(existingIndex, 1);
+            } else {
+                // 選択されていない場合は追加
+                tournament.members.push({
+                    id: Date.now().toString(),
+                    globalId: globalMemberId,
+                    name: globalMember.name,
+                    participating: true
+                });
+            }
+
+            saveData();
+            renderMemberPhase();
+        }
+
+        // 費用設定フェーズ表示
+        function renderFeePhase() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            if (!tournament.fees) {
+                tournament.fees = {
+                    singles: 0,
+                    doublesPerPair: 0,
+                    teamPerTeam: 0,
+                    associationFee: 0
+                };
+            }
+
+            const container = document.getElementById('feeSettingsContainer');
+            let html = '';
+
+            if (tournament.type === 'singles') {
+                html = `
+                    <div class="input-group">
+                        <label class="input-label">シングルス参加費（1名あたり）</label>
+                        <input type="number" id="feeAmount" value="${tournament.fees.singles || ''}" 
+                               placeholder="例：1000" onchange="updateFees()">
+                    </div>
+                `;
+            } else if (tournament.type === 'doubles') {
+                html = `
+                    <div class="input-group">
+                        <label class="input-label">ダブルス参加費（1組あたり）</label>
+                        <input type="number" id="feeAmount" value="${tournament.fees.doublesPerPair || ''}" 
+                               placeholder="例：2000" onchange="updateFees()">
+                    </div>
+                    <div class="info-box">
+                        💡 参加人数から組数を計算し、1名あたりの費用を自動算出します
+                    </div>
+                `;
+            } else if (tournament.type === 'team2' || tournament.type === 'team4_2w2s' || tournament.type === 'team4_1w4s') {
+                html = `
+                    <div class="input-group">
+                        <label class="input-label">団体戦参加費（1チームあたり）</label>
+                        <input type="number" id="feeAmount" value="${tournament.fees.teamPerTeam || ''}" 
+                               placeholder="例：5000" onchange="updateFees()">
+                    </div>
+                    <div class="info-box">
+                        💡 参加人数から実際のチーム数を計算し、1名あたりの費用を自動算出します
+                    </div>
+                `;
+            } else {
+                html = `
+                    <div class="warning-box">
+                        ⚠️ 大会種別が設定されていません。フェーズ1に戻って設定してください。
+                    </div>
+                `;
+            }
+
+            // 協会登録費は全ての大会種別で共通
+            if (tournament.type) {
+                html += `
+                    <div class="input-group" style="margin-top: 1.5rem;">
+                        <label class="input-label">協会登録費（1名あたり）</label>
+                        <input type="number" id="associationFee" value="${tournament.fees.associationFee || ''}" 
+                               placeholder="例：500" onchange="updateFees()">
+                        <div class="info-box" style="margin-top: 0.5rem;">
+                            💡 市の協会登録費が必要な場合に入力してください。未入力の場合は0円として計算されます
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // 費用更新
+        function updateFees() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const feeAmount = parseInt(document.getElementById('feeAmount').value) || 0;
+            const associationFee = parseInt(document.getElementById('associationFee')?.value) || 0;
+
+            if (tournament.type === 'singles') {
+                tournament.fees.singles = feeAmount;
+            } else if (tournament.type === 'doubles') {
+                tournament.fees.doublesPerPair = feeAmount;
+            } else if (tournament.type === 'team2' || tournament.type === 'team4_2w2s' || tournament.type === 'team4_1w4s') {
+                tournament.fees.teamPerTeam = feeAmount;
+            }
+
+            // 協会登録費を保存
+            tournament.fees.associationFee = associationFee;
+
+            saveData();
+        }
+
+        // 案内文フェーズ表示
+        function renderAnnouncementPhase() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            renderAnnouncementMessage();
+        }
+
+        // 案内文生成
+        function renderAnnouncementMessage() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const typeLabels = {
+                'singles': 'シングルス',
+                'doubles': 'ダブルス',
+                'team2': '2人団体',
+                'team4_2w2s': '4人団体（複2単2）',
+                'team4_1w4s': '4人団体（複1単4）'
+            };
+
+            // 想定費用を計算
+            let baseCost = 200; // 練習ボール代
+            let minCost = baseCost;
+            let maxCost = baseCost;
+            let isRange = false; // レンジ表示かどうか
+            let costNote = ''; // 費用の注意書き
+            
+            // 大会参加費を加算
+            if (tournament.type === 'singles' && tournament.fees.singles > 0) {
+                minCost += tournament.fees.singles;
+                maxCost += tournament.fees.singles;
+            } else if (tournament.type === 'doubles' && tournament.fees.doublesPerPair > 0) {
+                // ダブルス: 偶数人数調整前提で、1人あたりはペア費用の半分で固定
+                const costPerPerson = Math.ceil((tournament.fees.doublesPerPair / 2) / 100) * 100;
+                minCost += costPerPerson;
+                maxCost += costPerPerson;
+            } else if (tournament.type === 'team2' && tournament.fees.teamPerTeam > 0) {
+                // 2人団体: 偶数人数調整前提で、1人あたりはチーム費用の半分で固定
+                const costPerPerson = Math.ceil((tournament.fees.teamPerTeam / 2) / 100) * 100;
+                minCost += costPerPerson;
+                maxCost += costPerPerson;
+            } else if ((tournament.type === 'team4_2w2s' || tournament.type === 'team4_1w4s') && tournament.fees.teamPerTeam > 0) {
+                // 4人団体の想定費用計算
+                // 1チームの場合は4～6人で編成
+                
+                // 最小費用ケース（安い）: 6人で1チーム
+                const maxParticipants = 6;
+                const minCostPerPerson = Math.ceil((tournament.fees.teamPerTeam / maxParticipants) / 100) * 100;
+                
+                // 最大費用ケース（高い）: 4人で1チーム
+                const minParticipants = 4;
+                const maxCostPerPerson = Math.ceil((tournament.fees.teamPerTeam / minParticipants) / 100) * 100;
+                
+                minCost += minCostPerPerson;
+                maxCost += maxCostPerPerson;
+                isRange = true;
+                
+                costNote = '\n※参加人数により変動します。確定後に改めてご連絡します。';
+            }
+            
+            // 協会登録費を加算
+            if (tournament.fees.associationFee > 0) {
+                minCost += tournament.fees.associationFee;
+                maxCost += tournament.fees.associationFee;
+            }
+
+            // 費用表示文字列を作成
+            const costDisplay = isRange 
+                ? `1人あたり${minCost.toLocaleString()}円～${maxCost.toLocaleString()}円`
+                : `1人あたり${minCost.toLocaleString()}円`;
+
+            const message = `以下の大会への参加を検討しています!
+イベント作成しますので、参加可否の回答をお願いします。
+
+大会名：${tournament.name || '未設定'}
+開催日：${tournament.date || '未設定'}
+大会種別：${typeLabels[tournament.type] || '未設定'}
+場所（住所）：${tournament.location || '未設定'}
+開会式：${tournament.openingTime ? tournament.openingTime + '～' : '未設定'}
+想定費用：${costDisplay}（協会登録費、練習ボール代を含み、打ち上げ費用は含まず）${costNote}`;
+
+            document.getElementById('announcementPreview').textContent = message;
+        }
+
+        // 案内文コピー
+        function copyAnnouncement() {
+            const message = document.getElementById('announcementPreview').textContent;
+            
+            // モダンブラウザのClipboard APIを試す
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(message).then(() => {
+                    alert('📋 案内文をコピーしました！');
+                }).catch(err => {
+                    // フォールバック
+                    fallbackCopyText(message, '案内文');
+                });
+            } else {
+                // フォールバック
+                fallbackCopyText(message, '案内文');
+            }
+        }
+
+        // チーム/ペア編成フェーズ表示
+        function renderTeamFormationPhase() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const container = document.getElementById('teamFormationContainer');
+            const participatingMembers = tournament.members.filter(m => m.participating !== false);
+
+            // シングルスの場合はスキップ
+            if (tournament.type === 'singles') {
+                container.innerHTML = `
+                    <div class="info-box">
+                        シングルス大会のため、チーム編成は不要です。
+                    </div>
+                `;
+                return;
+            }
+
+            // 編成データの初期化
+            if (!tournament.formation) {
+                tournament.formation = {
+                    teams: []
+                };
+            }
+
+            let html = '';
+
+            // ダブルスの場合
+            if (tournament.type === 'doubles') {
+                const pairCount = Math.floor(participatingMembers.length / 2);
+                
+                html += `
+                    <div class="section-title">ペア編成</div>
+                    <div class="info-box">
+                        💡 参加メンバー ${participatingMembers.length}名から${pairCount}ペアを編成します
+                    </div>
+                    <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                        <button class="btn btn-secondary btn-small" onclick="autoFormTeams()">🎲 自動編成</button>
+                        <button class="btn btn-secondary btn-small" onclick="resetFormation()">🔄 リセット</button>
+                    </div>
+                `;
+
+                // 既存の編成のペア数が正しいペア数と異なる場合は再編成
+                if (tournament.formation.teams.length === 0 || tournament.formation.teams.length !== pairCount) {
+                    autoFormTeamsInternal(tournament);
+                }
+
+                html += '<div id="pairsContainer">';
+                tournament.formation.teams.forEach((team, index) => {
+                    const member1 = participatingMembers.find(m => m.id === team.members[0]);
+                    const member2 = participatingMembers.find(m => m.id === team.members[1]);
+                    
+                    html += `
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="section-title">ペア${index + 1}</div>
+                            <div class="form-row">
+                                <div class="form-group" style="flex: 1;">
+                                    <label>メンバー1</label>
+                                    <select class="form-input" onchange="updateTeamMember(${index}, 0, this.value)">
+                                        ${participatingMembers.map(m => 
+                                            `<option value="${m.id}" ${m.id === team.members[0] ? 'selected' : ''}>${getLastName(m.name)}</option>`
+                                        ).join('')}
+                                    </select>
+                                </div>
+                                <div class="form-group" style="flex: 1;">
+                                    <label>メンバー2</label>
+                                    <select class="form-input" onchange="updateTeamMember(${index}, 1, this.value)">
+                                        ${participatingMembers.map(m => 
+                                            `<option value="${m.id}" ${m.id === team.members[1] ? 'selected' : ''}>${getLastName(m.name)}</option>`
+                                        ).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                            <div style="font-weight: 500; margin-top: 0.5rem; color: var(--secondary);">
+                                ${getLastName(member1?.name) || '未選択'} ・ ${getLastName(member2?.name) || '未選択'}組
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+            // 団体戦の場合
+            else if (tournament.type === 'team2' || tournament.type === 'team4_2w2s' || tournament.type === 'team4_1w4s') {
+                // 正しいチーム数を計算
+                let teamCount;
+                if (tournament.type === 'team2') {
+                    teamCount = participatingMembers.length <= 3 ? 1 : Math.ceil(participatingMembers.length / 2);
+                } else {
+                    // 4人団体: 各チーム4～6人で編成（5人/チームを基準）
+                    const totalMembers = participatingMembers.length;
+                    if (totalMembers <= 7) {
+                        teamCount = 1;
+                    } else {
+                        teamCount = Math.ceil(totalMembers / 5);
+                        const avgMembersPerTeam = totalMembers / teamCount;
+                        if (avgMembersPerTeam < 4) {
+                            teamCount = Math.floor(totalMembers / 4);
+                        }
+                    }
+                }
+                
+                const teamCountText = teamCount === 1 ? '1チーム' : `${teamCount}チーム`;
+                
+                html += `
+                    <div class="section-title">チーム編成</div>
+                    <div class="info-box">
+                        💡 参加メンバー ${participatingMembers.length}名を${teamCountText}に編成します
+                    </div>
+                    <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                        <button class="btn btn-secondary btn-small" onclick="autoFormTeams()">🎲 自動編成</button>
+                        <button class="btn btn-secondary btn-small" onclick="resetFormation()">🔄 リセット</button>
+                    </div>
+                `;
+
+                // 既存の編成のチーム数が正しいチーム数と異なる場合は再編成
+                if (tournament.formation.teams.length === 0 || tournament.formation.teams.length !== teamCount) {
+                    autoFormTeamsInternal(tournament);
+                }
+
+                html += '<div id="teamsContainer">';
+                tournament.formation.teams.forEach((team, teamIndex) => {
+                    const teamName = String.fromCharCode(65 + teamIndex); // A, B, C...
+                    const teamSize = team.members.length;
+                    
+                    html += `
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="section-title">ニマタク${teamName}（${teamSize}名）</div>
+                    `;
+
+                    team.members.forEach((memberId, i) => {
+                        const member = participatingMembers.find(m => m.id === memberId);
+                        html += `
+                            <div class="form-group">
+                                <label>メンバー${i + 1}</label>
+                                <select class="form-input" onchange="updateTeamMember(${teamIndex}, ${i}, this.value)">
+                                    <option value="">未選択</option>
+                                    ${participatingMembers.map(m => 
+                                        `<option value="${m.id}" ${m.id === memberId ? 'selected' : ''}>${getLastName(m.name)}</option>`
+                                    ).join('')}
+                                </select>
+                            </div>
+                        `;
+                    });
+
+                    const memberNames = team.members
+                        .map(id => {
+                            const m = participatingMembers.find(mem => mem.id === id);
+                            return m ? getLastName(m.name) : '';
+                        })
+                        .filter(Boolean)
+                        .join(' ・ ');
+
+                    html += `
+                            <div style="font-weight: 500; margin-top: 0.5rem; color: var(--secondary);">
+                                ${memberNames || '未編成'}
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+
+            // チーム決定メッセージ（団体戦とダブルスのみ）
+            if (tournament.type !== 'singles' && tournament.formation.teams.length > 0) {
+                html += `
+                    <div class="card" style="margin-top: 1.5rem;">
+                        <div class="section-title">📋 チーム決定メッセージ</div>
+                        <div class="info-box" style="margin-bottom: 1rem;">
+                            💡 チーム編成が完了したら、このメッセージをコピーして送信できます
+                        </div>
+                        <div style="background: #F9FAFB; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; white-space: pre-wrap; font-size: 0.95rem; line-height: 1.8;" id="teamMessagePreview"></div>
+                        <button class="btn btn-secondary" onclick="copyTeamMessage()">📋 メッセージをコピー</button>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+            
+            // メッセージプレビューを生成
+            if (tournament.type !== 'singles' && tournament.formation.teams.length > 0) {
+                generateTeamMessage();
+            }
+        }
+
+        // チーム決定メッセージを生成
+        function generateTeamMessage() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament || !tournament.formation || tournament.formation.teams.length === 0) return;
+
+            const participatingMembers = tournament.members.filter(m => m.participating !== false);
+            let message = `${tournament.name}のチームを決定しました！\n\n`;
+
+            if (tournament.type === 'doubles') {
+                // ダブルスの場合
+                tournament.formation.teams.forEach((team, index) => {
+                    const member1 = participatingMembers.find(m => m.id === team.members[0]);
+                    const member2 = participatingMembers.find(m => m.id === team.members[1]);
+                    const name1 = member1 ? getLastName(member1.name) : '';
+                    const name2 = member2 ? getLastName(member2.name) : '';
+                    message += `ペア${index + 1}：${name1} ・ ${name2}\n`;
+                });
+                message += '\nダブルス練習もしていきましょう☺';
+            } else {
+                // 団体戦の場合
+                tournament.formation.teams.forEach((team, index) => {
+                    const teamName = String.fromCharCode(65 + index); // A, B, C...
+                    const memberNames = team.members
+                        .map(memberId => {
+                            const m = participatingMembers.find(mem => mem.id === memberId);
+                            return m ? getLastName(m.name) : '';
+                        })
+                        .filter(Boolean)
+                        .join(' ・ ');
+                    message += `ニマタク${teamName}：${memberNames}\n`;
+                });
+                message += '\nダブルス等の練習もしていきましょう☺';
+            }
+
+            document.getElementById('teamMessagePreview').textContent = message;
+        }
+
+        // チーム決定メッセージをコピー
+        function copyTeamMessage() {
+            const message = document.getElementById('teamMessagePreview').textContent;
+            
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(message).then(() => {
+                    alert('📋 チーム決定メッセージをコピーしました！');
+                }).catch(err => {
+                    fallbackCopyText(message, 'チーム決定メッセージ');
+                });
+            } else {
+                fallbackCopyText(message, 'チーム決定メッセージ');
+            }
+        }
+
+        // 自動編成（内部用）
+        function autoFormTeamsInternal(tournament) {
+            const participatingMembers = tournament.members.filter(m => m.participating !== false);
+            tournament.formation.teams = [];
+
+            if (tournament.type === 'doubles') {
+                // ダブルス: 2人ペア
+                const pairCount = Math.floor(participatingMembers.length / 2);
+                const shuffled = [...participatingMembers].sort(() => Math.random() - 0.5);
+                
+                for (let i = 0; i < pairCount; i++) {
+                    tournament.formation.teams.push({
+                        members: [shuffled[i * 2].id, shuffled[i * 2 + 1].id]
+                    });
+                }
+            } else {
+                // 団体戦: 正しいチーム数を計算して編成
+                const shuffled = [...participatingMembers].sort(() => Math.random() - 0.5);
+                const totalMembers = shuffled.length;
+                
+                // チーム数を計算
+                let teamCount;
+                if (tournament.type === 'team2') {
+                    // 2人団体: 3名以下は1チーム、4名以上は複数チーム
+                    teamCount = totalMembers <= 3 ? 1 : Math.ceil(totalMembers / 2);
+                } else {
+                    // 4人団体: 各チーム4～6人で編成（5人/チームを基準）
+                    if (totalMembers <= 7) {
+                        teamCount = 1;
+                    } else {
+                        // 5人/チームを基準に計算（切り上げ）
+                        teamCount = Math.ceil(totalMembers / 5);
+                        
+                        // 各チームの平均人数を確認
+                        const avgMembersPerTeam = totalMembers / teamCount;
+                        
+                        // 平均が4人未満の場合、チーム数を減らす
+                        if (avgMembersPerTeam < 4) {
+                            teamCount = Math.floor(totalMembers / 4);
+                        }
+                    }
+                }
+                
+                // 各チームのサイズを計算
+                const baseTeamSize = Math.floor(totalMembers / teamCount);
+                const extraMembers = totalMembers % teamCount;
+                
+                let currentIndex = 0;
+                for (let i = 0; i < teamCount; i++) {
+                    const teamSize = baseTeamSize + (i < extraMembers ? 1 : 0);
+                    const teamMembers = [];
+                    
+                    for (let j = 0; j < teamSize; j++) {
+                        teamMembers.push(shuffled[currentIndex].id);
+                        currentIndex++;
+                    }
+                    
+                    tournament.formation.teams.push({ members: teamMembers });
+                }
+            }
+
+            saveData();
+        }
+
+        // 自動編成
+        function autoFormTeams() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            if (confirm('ランダムに自動編成しますか？')) {
+                autoFormTeamsInternal(tournament);
+                renderTeamFormationPhase();
+            }
+        }
+
+        // 編成リセット
+        function resetFormation() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            if (confirm('編成をリセットしますか？')) {
+                tournament.formation.teams = [];
+                saveData();
+                renderTeamFormationPhase();
+            }
+        }
+
+        // チームメンバー更新
+        function updateTeamMember(teamIndex, memberIndex, memberId) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament || !tournament.formation) return;
+
+            tournament.formation.teams[teamIndex].members[memberIndex] = memberId;
+            saveData();
+            renderTeamFormationPhase();
+        }
+
+        // 成績記録フェーズ表示
+        function renderResultsPhase() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const container = document.getElementById('resultsContainer');
+            
+            // 成績データの初期化
+            if (!tournament.results) {
+                tournament.results = {
+                    entries: [] // チーム/個人ごとの成績
+                };
+            }
+
+            const participatingMembers = tournament.members.filter(m => m.participating !== false);
+            
+            let html = '';
+
+            // 団体戦の場合
+            if (tournament.type === 'team2' || tournament.type === 'team4_2w2s' || tournament.type === 'team4_1w4s') {
+                // formationデータがあればそれを使用
+                const teams = tournament.formation?.teams || [];
+                let teamCount;
+                
+                if (teams.length > 0) {
+                    teamCount = teams.length;
+                } else {
+                    // formationがない場合は正しいチーム数を計算
+                    if (tournament.type === 'team2') {
+                        teamCount = participatingMembers.length <= 3 ? 1 : Math.ceil(participatingMembers.length / 2);
+                    } else {
+                        // 4人団体: 各チーム4～6人で編成（5人/チームを基準）
+                        const totalMembers = participatingMembers.length;
+                        if (totalMembers <= 7) {
+                            teamCount = 1;
+                        } else {
+                            teamCount = Math.ceil(totalMembers / 5);
+                            const avgMembersPerTeam = totalMembers / teamCount;
+                            if (avgMembersPerTeam < 4) {
+                                teamCount = Math.floor(totalMembers / 4);
+                            }
+                        }
+                    }
+                }
+                
+                // チームごとに成績入力
+                for (let i = 0; i < teamCount; i++) {
+                    let teamMemberNames = '';
+                    const teamName = `ニマタク${String.fromCharCode(65 + i)}`; // A, B, C...
+                    
+                    // formationデータからメンバー名を取得
+                    if (teams[i]) {
+                        teamMemberNames = teams[i].members
+                            .map(memberId => {
+                                const m = participatingMembers.find(mem => mem.id === memberId);
+                                return m ? getLastName(m.name) : '';
+                            })
+                            .filter(Boolean)
+                            .join('・');
+                    } else {
+                        // formationがない場合は均等に割り当て
+                        const baseTeamSize = Math.floor(participatingMembers.length / teamCount);
+                        const extraMembers = participatingMembers.length % teamCount;
+                        
+                        // このチームの開始インデックスを計算
+                        let startIndex = 0;
+                        for (let j = 0; j < i; j++) {
+                            startIndex += baseTeamSize + (j < extraMembers ? 1 : 0);
+                        }
+                        
+                        // このチームのサイズを計算
+                        const thisTeamSize = baseTeamSize + (i < extraMembers ? 1 : 0);
+                        const teamMembers = participatingMembers.slice(startIndex, startIndex + thisTeamSize);
+                        teamMemberNames = teamMembers.map(m => getLastName(m.name)).join('・');
+                    }
+                    
+                    if (!tournament.results.entries[i]) {
+                        tournament.results.entries[i] = {
+                            name: teamName,
+                            members: teamMemberNames,
+                            preliminaryRank: '',
+                            preliminaryWins: '',
+                            preliminaryLosses: '',
+                            tournamentResult: ''
+                        };
+                    }
+                    
+                    const entry = tournament.results.entries[i];
+                    
+                    html += `
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="section-title">${teamName}（${teamMemberNames}）</div>
+                            <div class="form-group">
+                                <label>予選リーグ順位</label>
+                                <input type="number" 
+                                       class="form-input" 
+                                       placeholder="例: 1" 
+                                       value="${entry.preliminaryRank || ''}"
+                                       onchange="updateResult(${i}, 'preliminaryRank', this.value)">
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group" style="flex: 1;">
+                                    <label>勝数</label>
+                                    <input type="number" 
+                                           class="form-input" 
+                                           placeholder="0" 
+                                           value="${entry.preliminaryWins || ''}"
+                                           onchange="updateResult(${i}, 'preliminaryWins', this.value)">
+                                </div>
+                                <div class="form-group" style="flex: 1;">
+                                    <label>敗数</label>
+                                    <input type="number" 
+                                           class="form-input" 
+                                           placeholder="0" 
+                                           value="${entry.preliminaryLosses || ''}"
+                                           onchange="updateResult(${i}, 'preliminaryLosses', this.value)">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>トーナメント結果</label>
+                                <input type="text" 
+                                       class="form-input" 
+                                       placeholder="例: 優勝 / 準優勝 / ベスト4 / 1回戦敗退" 
+                                       value="${entry.tournamentResult || ''}"
+                                       onchange="updateResult(${i}, 'tournamentResult', this.value)">
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+            // ダブルスの場合
+            else if (tournament.type === 'doubles') {
+                // formationデータがあればそれを使用
+                const pairs = tournament.formation?.teams || [];
+                const pairCount = pairs.length > 0 ? pairs.length : Math.floor(participatingMembers.length / 2);
+                
+                for (let i = 0; i < pairCount; i++) {
+                    let pairNames = '';
+                    
+                    // formationデータからペア名を取得
+                    if (pairs[i]) {
+                        pairNames = pairs[i].members
+                            .map(memberId => {
+                                const m = participatingMembers.find(mem => mem.id === memberId);
+                                return m ? getLastName(m.name) : '';
+                            })
+                            .filter(Boolean)
+                            .join('・');
+                    } else {
+                        // formationがない場合は順番に割り当て
+                        const pair = participatingMembers.slice(i * 2, (i + 1) * 2);
+                        pairNames = pair.map(m => getLastName(m.name)).join('・');
+                    }
+                    
+                    if (!tournament.results.entries[i]) {
+                        tournament.results.entries[i] = {
+                            name: pairNames,
+                            members: pairNames,
+                            preliminaryRank: '',
+                            preliminaryWins: '',
+                            preliminaryLosses: '',
+                            tournamentResult: ''
+                        };
+                    }
+                    
+                    const entry = tournament.results.entries[i];
+                    
+                    html += `
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="section-title">${pairNames}組</div>
+                            <div class="form-group">
+                                <label>予選リーグ順位</label>
+                                <input type="number" 
+                                       class="form-input" 
+                                       placeholder="例: 1" 
+                                       value="${entry.preliminaryRank || ''}"
+                                       onchange="updateResult(${i}, 'preliminaryRank', this.value)">
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group" style="flex: 1;">
+                                    <label>勝数</label>
+                                    <input type="number" 
+                                           class="form-input" 
+                                           placeholder="0" 
+                                           value="${entry.preliminaryWins || ''}"
+                                           onchange="updateResult(${i}, 'preliminaryWins', this.value)">
+                                </div>
+                                <div class="form-group" style="flex: 1;">
+                                    <label>敗数</label>
+                                    <input type="number" 
+                                           class="form-input" 
+                                           placeholder="0" 
+                                           value="${entry.preliminaryLosses || ''}"
+                                           onchange="updateResult(${i}, 'preliminaryLosses', this.value)">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>トーナメント結果</label>
+                                <input type="text" 
+                                       class="form-input" 
+                                       placeholder="例: 優勝 / 準優勝 / ベスト4 / 1回戦敗退" 
+                                       value="${entry.tournamentResult || ''}"
+                                       onchange="updateResult(${i}, 'tournamentResult', this.value)">
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+            // シングルスの場合
+            else if (tournament.type === 'singles') {
+                participatingMembers.forEach((member, i) => {
+                    const lastName = getLastName(member.name);
+                    
+                    if (!tournament.results.entries[i]) {
+                        tournament.results.entries[i] = {
+                            name: lastName,
+                            members: lastName,
+                            preliminaryRank: '',
+                            preliminaryWins: '',
+                            preliminaryLosses: '',
+                            tournamentResult: ''
+                        };
+                    }
+                    
+                    const entry = tournament.results.entries[i];
+                    
+                    html += `
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="section-title">${lastName}</div>
+                            <div class="form-group">
+                                <label>予選リーグ順位</label>
+                                <input type="number" 
+                                       class="form-input" 
+                                       placeholder="例: 1" 
+                                       value="${entry.preliminaryRank || ''}"
+                                       onchange="updateResult(${i}, 'preliminaryRank', this.value)">
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group" style="flex: 1;">
+                                    <label>勝数</label>
+                                    <input type="number" 
+                                           class="form-input" 
+                                           placeholder="0" 
+                                           value="${entry.preliminaryWins || ''}"
+                                           onchange="updateResult(${i}, 'preliminaryWins', this.value)">
+                                </div>
+                                <div class="form-group" style="flex: 1;">
+                                    <label>敗数</label>
+                                    <input type="number" 
+                                           class="form-input" 
+                                           placeholder="0" 
+                                           value="${entry.preliminaryLosses || ''}"
+                                           onchange="updateResult(${i}, 'preliminaryLosses', this.value)">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>トーナメント結果</label>
+                                <input type="text" 
+                                       class="form-input" 
+                                       placeholder="例: 優勝 / 準優勝 / ベスト4 / 1回戦敗退" 
+                                       value="${entry.tournamentResult || ''}"
+                                       onchange="updateResult(${i}, 'tournamentResult', this.value)">
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            // 結果メッセージプレビュー
+            html += `
+                <div class="card">
+                    <div class="section-title">結果メッセージプレビュー</div>
+                    <div class="message-preview" id="resultsMessagePreview">
+                        ${generateResultsMessage(tournament)}
+                    </div>
+                    <button class="btn btn-secondary btn-small" onclick="copyResultsMessage()">
+                        📋 結果をコピー
+                    </button>
+                </div>
+            `;
+
+            // 打ち上げ費用入力
+            if (!tournament.afterParty) {
+                tournament.afterParty = {
+                    totalAmount: 0,
+                    participants: {}
+                };
+            }
+
+            html += `
+                <div class="card">
+                    <div class="section-title">🍻 打ち上げ費用</div>
+                    <div class="info-box">
+                        💡 打ち上げに参加したメンバーにチェックを入れて、人数と合計金額を入力してください
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>打ち上げ合計金額</label>
+                        <input type="number" 
+                               class="form-input" 
+                               placeholder="例: 15000" 
+                               value="${tournament.afterParty.totalAmount || ''}"
+                               onchange="updateAfterPartyTotal(this.value)">
+                    </div>
+
+                    <div class="section-title" style="font-size: 1rem; margin-top: 1.5rem;">参加者選択</div>
+                    <div id="afterPartyParticipants">
+                        ${participatingMembers.map(m => {
+                            const participant = tournament.afterParty.participants[m.id] || { checked: false, count: 1, note: '' };
+                            return `
+                                <div class="afterparty-member-row">
+                                    <label class="checkbox-label" style="flex: 1;">
+                                        <input type="checkbox" 
+                                               ${participant.checked ? 'checked' : ''}
+                                               onchange="toggleAfterPartyParticipant('${m.id}', this.checked)">
+                                        <span>${getLastName(m.name)}</span>
+                                    </label>
+                                    ${participant.checked ? `
+                                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                            <select class="form-input" style="width: 80px;" 
+                                                    onchange="updateAfterPartyCount('${m.id}', this.value)">
+                                                ${[1,2,3,4,5].map(n => 
+                                                    `<option value="${n}" ${participant.count === n ? 'selected' : ''}>${n}名</option>`
+                                                ).join('')}
+                                            </select>
+                                            ${participant.count > 1 ? `
+                                                <input type="text" 
+                                                       class="form-input" 
+                                                       style="width: 150px; font-size: 0.85rem;" 
+                                                       placeholder="例: 奥さん分含む"
+                                                       value="${participant.note || ''}"
+                                                       onchange="updateAfterPartyNote('${m.id}', this.value)">
+                                            ` : ''}
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div class="info-box" style="margin-top: 1rem;">
+                        参加人数合計: <strong id="afterPartyCount">${calculateTotalAfterPartyCount(tournament)}名</strong><br>
+                        1人あたり: <strong id="afterPartyPerPerson">¥${calculateAfterPartyPerPerson(tournament)}</strong>
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        // 成績更新関数
+        function updateResult(index, field, value) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament || !tournament.results) return;
+
+            if (!tournament.results.entries[index]) {
+                tournament.results.entries[index] = {};
+            }
+
+            tournament.results.entries[index][field] = value;
+            saveData();
+
+            // プレビューを更新
+            const preview = document.getElementById('resultsMessagePreview');
+            if (preview) {
+                preview.textContent = generateResultsMessage(tournament);
+            }
+        }
+
+        // 結果メッセージ生成
+        function generateResultsMessage(tournament) {
+            if (!tournament.results || !tournament.results.entries || tournament.results.entries.length === 0) {
+                return '成績を入力すると、ここに結果メッセージが表示されます。';
+            }
+
+            let message = '今日の結果です\n\n';
+
+            tournament.results.entries.forEach(entry => {
+                if (!entry.name) return;
+                
+                const prelimRank = entry.preliminaryRank || '-';
+                const wins = entry.preliminaryWins || '0';
+                const losses = entry.preliminaryLosses || '0';
+                const tournamentResult = entry.tournamentResult || '-';
+
+                if (tournament.type === 'team2' || tournament.type === 'team4_2w2s' || tournament.type === 'team4_1w4s') {
+                    message += `・${entry.name}（${entry.members}）　予選リーグ：${prelimRank}位（${wins}勝${losses}敗）　トーナメント：${tournamentResult}\n`;
+                } else if (tournament.type === 'doubles') {
+                    message += `・${entry.members}組　予選リーグ：${prelimRank}位（${wins}勝${losses}敗）　トーナメント：${tournamentResult}\n`;
+                } else {
+                    message += `・${entry.name}　予選リーグ：${prelimRank}位（${wins}勝${losses}敗）　トーナメント：${tournamentResult}\n`;
+                }
+            });
+
+            message += '\n次の大会も頑張りましょう！';
+
+            return message;
+        }
+
+        // 結果メッセージをコピー
+        function copyResultsMessage() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const message = generateResultsMessage(tournament);
+            
+            // モダンブラウザのClipboard APIを試す
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(message).then(() => {
+                    alert('📋 結果をコピーしました！');
+                }).catch(err => {
+                    // フォールバック
+                    fallbackCopyText(message, '結果');
+                });
+            } else {
+                // フォールバック
+                fallbackCopyText(message, '結果');
+            }
+        }
+
+        // 打ち上げ参加人数合計を計算
+        function calculateTotalAfterPartyCount(tournament) {
+            if (!tournament.afterParty) return 0;
+            
+            let total = 0;
+            Object.values(tournament.afterParty.participants).forEach(p => {
+                if (p && p.checked) {
+                    total += (p.count || 1);
+                }
+            });
+            return total;
+        }
+
+        // 打ち上げ費用の1人あたり計算（100円単位切り上げ）
+        function calculateAfterPartyPerPerson(tournament) {
+            if (!tournament.afterParty) return 0;
+            
+            const total = tournament.afterParty.totalAmount || 0;
+            const participantCount = calculateTotalAfterPartyCount(tournament);
+            
+            if (participantCount === 0) return 0;
+            
+            const perPerson = total / participantCount;
+            // 100円単位で切り上げ（十の位を繰り上げ）
+            return Math.ceil(perPerson / 100) * 100;
+        }
+
+        // メンバーの打ち上げ費用を計算
+        function calculateMemberAfterPartyFee(tournament, memberId) {
+            if (!tournament.afterParty) return 0;
+            
+            const participant = tournament.afterParty.participants[memberId];
+            if (!participant || !participant.checked) return 0;
+            
+            const perPerson = calculateAfterPartyPerPerson(tournament);
+            const count = participant.count || 1;
+            
+            return perPerson * count;
+        }
+
+        // 打ち上げ合計金額更新
+        function updateAfterPartyTotal(value) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            if (!tournament.afterParty) {
+                tournament.afterParty = { totalAmount: 0, participants: {} };
+            }
+
+            tournament.afterParty.totalAmount = parseInt(value) || 0;
+            saveData();
+
+            // 表示を更新
+            document.getElementById('afterPartyCount').textContent = `${calculateTotalAfterPartyCount(tournament)}名`;
+            document.getElementById('afterPartyPerPerson').textContent = 
+                `¥${calculateAfterPartyPerPerson(tournament).toLocaleString()}`;
+        }
+
+        // 打ち上げ参加者トグル
+        function toggleAfterPartyParticipant(memberId, checked) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            if (!tournament.afterParty) {
+                tournament.afterParty = { totalAmount: 0, participants: {} };
+            }
+
+            if (!tournament.afterParty.participants[memberId]) {
+                tournament.afterParty.participants[memberId] = { checked: false, count: 1, note: '' };
+            }
+
+            tournament.afterParty.participants[memberId].checked = checked;
+            saveData();
+            
+            // 再レンダリング
+            renderResultsPhase();
+        }
+
+        // 打ち上げ参加人数更新
+        function updateAfterPartyCount(memberId, count) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            if (!tournament.afterParty.participants[memberId]) {
+                tournament.afterParty.participants[memberId] = { checked: true, count: 1, note: '' };
+            }
+
+            tournament.afterParty.participants[memberId].count = parseInt(count) || 1;
+            saveData();
+            
+            // 再レンダリング
+            renderResultsPhase();
+        }
+
+        // 打ち上げ備考更新
+        function updateAfterPartyNote(memberId, note) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            if (!tournament.afterParty.participants[memberId]) {
+                tournament.afterParty.participants[memberId] = { checked: true, count: 1, note: '' };
+            }
+
+            tournament.afterParty.participants[memberId].note = note;
+            saveData();
+        }
+
+        // 成績更新
+        function updateMemberResult(memberId, field, value) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const member = tournament.members.find(m => m.id === memberId);
+            if (member) {
+                member[field] = parseInt(value) || 0;
+                saveData();
+            }
+        }
+
+        // 精算フェーズ表示
+        function renderSettlementPhase() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            renderSettlementSummary();
+            renderSettlementMessage();
+        }
+
+        // 精算サマリー表示
+        function renderSettlementSummary() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const participatingMembers = tournament.members.filter(m => m.participating !== false);
+            
+            // 統計計算
+            document.getElementById('totalParticipants').textContent = participatingMembers.length;
+            
+            let totalAmount = 0;
+            const summaryData = participatingMembers.map(m => {
+                const total = calculateMemberTotal(tournament, m);
+                totalAmount += total;
+                return { name: m.name, total, checked: m.checked, id: m.id };
+            });
+
+            document.getElementById('totalAmount').textContent = `¥${totalAmount.toLocaleString()}`;
+
+            // サマリーリスト
+            const list = document.getElementById('summaryList');
+            list.innerHTML = summaryData.map(m => {
+                const member = tournament.members.find(mem => mem.id === m.id);
+                const tournamentFee = calculateMemberTotal(tournament, member) - 
+                    (tournament.afterParty && tournament.afterParty.participants[m.id]?.checked ? calculateMemberAfterPartyFee(tournament, m.id) : 0);
+                const afterPartyFee = tournament.afterParty && tournament.afterParty.participants[m.id]?.checked ? 
+                    calculateMemberAfterPartyFee(tournament, m.id) : 0;
+                const afterPartyNote = tournament.afterParty && tournament.afterParty.participants[m.id]?.note ? 
+                    tournament.afterParty.participants[m.id].note : '';
+                
+                let breakdown = '';
+                if (afterPartyFee > 0) {
+                    const noteText = afterPartyNote ? ` ※${afterPartyNote}` : '';
+                    breakdown = `<div style="font-size: 0.75rem; color: var(--text-light); margin-top: 0.25rem;">
+                        大会¥${tournamentFee.toLocaleString()} + 打ち上げ¥${afterPartyFee.toLocaleString()}${noteText}
+                    </div>`;
+                }
+                
+                return `
+                    <div class="summary-row ${m.checked ? 'checked' : ''}" onclick="toggleChecked('${m.id}')">
+                        <div>
+                            <span class="summary-name">${m.name}</span>
+                            ${breakdown}
+                        </div>
+                        <span>
+                            <span class="summary-amount">¥${m.total.toLocaleString()}</span>
+                            ${m.checked ? '<span class="summary-check">✓</span>' : ''}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // チェック切り替え
+        function toggleChecked(memberId) {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const member = tournament.members.find(m => m.id === memberId);
+            if (member) {
+                member.checked = !member.checked;
+                saveData();
+                renderSettlementSummary();
+            }
+        }
+
+        // メンバー合計計算
+        function calculateMemberTotal(tournament, member) {
+            let total = 200; // 練習ボール代
+
+            if (!tournament.fees) {
+                tournament.fees = { singles: 0, doublesPerPair: 0, teamPerTeam: 0, associationFee: 0 };
+            }
+
+            const participatingMembers = tournament.members.filter(m => m.participating !== false);
+            const participantCount = participatingMembers.length;
+
+            // 大会種別に応じて費用を計算
+            if (tournament.type === 'singles' && tournament.fees.singles > 0) {
+                // シングルス: 1名あたりの費用
+                total += tournament.fees.singles;
+            } else if (tournament.type === 'doubles' && tournament.fees.doublesPerPair > 0 && participantCount > 0) {
+                // ダブルス: 参加人数から組数を計算して1名あたりの費用を算出（100円単位で切り上げ）
+                const pairCount = Math.floor(participantCount / 2);
+                const totalDoublesFee = pairCount * tournament.fees.doublesPerPair;
+                const perPerson = Math.ceil(totalDoublesFee / participantCount / 100) * 100;
+                total += perPerson;
+            } else if ((tournament.type === 'team2' || tournament.type === 'team4_2w2s' || tournament.type === 'team4_1w4s') && tournament.fees.teamPerTeam > 0 && participantCount > 0) {
+                // 団体戦: 実際のチーム数から1名あたりの費用を算出（100円単位で切り上げ）
+                // 2人団体: 3名以下は1チーム、4名以上は複数チーム
+                // 4人団体: 7名以下は1チーム、8名以上は複数チーム
+                let teamCount;
+                
+                if (tournament.type === 'team2') {
+                    // 2人団体のチーム数計算
+                    teamCount = participantCount <= 3 ? 1 : Math.ceil(participantCount / 2);
+                } else {
+                    // 4人団体のチーム数計算
+                    teamCount = participantCount <= 7 ? 1 : Math.ceil(participantCount / 4);
+                }
+                
+                const totalTeamFee = teamCount * tournament.fees.teamPerTeam;
+                const perPerson = Math.ceil(totalTeamFee / participantCount / 100) * 100;
+                total += perPerson;
+            }
+
+            // 協会登録費を加算
+            if (tournament.fees.associationFee > 0) {
+                total += tournament.fees.associationFee;
+            }
+
+            // 打ち上げ費用を加算
+            if (tournament.afterParty && tournament.afterParty.participants[member.id]) {
+                const participant = tournament.afterParty.participants[member.id];
+                if (participant.checked) {
+                    const afterPartyFee = calculateMemberAfterPartyFee(tournament, member.id);
+                    total += afterPartyFee;
+                }
+            }
+
+            // 追加費用があれば加算（将来的な拡張用）
+            if (member.additionalFee) {
+                total += member.additionalFee;
+            }
+
+            return total;
+        }
+
+        // 精算文表示
+        function renderSettlementMessage() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const message = `おつかれさまです。
+大会費用精算の連絡です。
+名前の横にある金額を、おごしまで送金お願いします！`;
+
+            document.getElementById('settlementMessagePreview').textContent = message;
+        }
+
+        // 精算文コピー
+        function copySettlementMessage() {
+            const message = document.getElementById('settlementMessagePreview').textContent;
+            
+            // モダンブラウザのClipboard APIを試す
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(message).then(() => {
+                    alert('📋 精算文をコピーしました！');
+                }).catch(err => {
+                    // フォールバック
+                    fallbackCopyText(message, '精算文');
+                });
+            } else {
+                // フォールバック
+                fallbackCopyText(message, '精算文');
+            }
+        }
+
+        // 画像生成
+        function generateImage() {
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            if (!tournament) return;
+
+            const canvas = document.getElementById('imageCanvas');
+            const ctx = canvas.getContext('2d');
+
+            // 参加メンバーデータを取得
+            const summaryData = tournament.members
+                .filter(m => m.participating !== false)
+                .map(m => {
+                    const total = calculateMemberTotal(tournament, m);
+                    const tournamentFee = total - 
+                        (tournament.afterParty && tournament.afterParty.participants[m.id]?.checked ? calculateMemberAfterPartyFee(tournament, m.id) : 0);
+                    const afterPartyFee = tournament.afterParty && tournament.afterParty.participants[m.id]?.checked ? 
+                        calculateMemberAfterPartyFee(tournament, m.id) : 0;
+                    const afterPartyNote = tournament.afterParty && tournament.afterParty.participants[m.id]?.note ? 
+                        tournament.afterParty.participants[m.id].note : '';
+                    
+                    return {
+                        name: getLastName(m.name),
+                        total: total,
+                        tournamentFee: tournamentFee,
+                        afterPartyFee: afterPartyFee,
+                        afterPartyNote: afterPartyNote,
+                        checked: m.checked
+                    };
+                });
+
+            // 人数に応じて列数を決定
+            const memberCount = summaryData.length;
+            let cols = 1;
+            if (memberCount > 3) cols = 2;
+            if (memberCount > 6) cols = 3;
+            if (memberCount > 9) cols = 4;
+            
+            const rows = Math.ceil(memberCount / cols);
+
+            // 5:4の比率でキャンバスサイズを設定
+            const baseWidth = 1000;
+            const baseHeight = 800;
+            canvas.width = baseWidth;
+            canvas.height = baseHeight;
+
+            // クリーンな白背景
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // タイトル部分
+            const titleHeight = 100;
+            
+            // タイトル背景（落ち着いたグラデーション: ネイビー→ティール）
+            const gradient = ctx.createLinearGradient(0, 0, 0, titleHeight);
+            gradient.addColorStop(0, '#1E3A8A');
+            gradient.addColorStop(1, '#0D9488');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, titleHeight);
+
+            // タイトルテキスト
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 36px "Noto Sans JP", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(tournament.name, canvas.width / 2, 50);
+
+            // 日付
+            ctx.font = '20px "Noto Sans JP", sans-serif';
+            ctx.fillText(tournament.date, canvas.width / 2, 80);
+
+            // 表の設定（余白を活用して高さを自動調整）
+            const tableTop = titleHeight + 30;
+            const tablePadding = 40;
+            const tableWidth = canvas.width - tablePadding * 2;
+            const cellWidth = tableWidth / cols;
+            
+            // 残りの高さを計算してセル高さを自動調整
+            const availableHeight = canvas.height - tableTop - 30;
+            const cellHeight = availableHeight / rows;
+
+            // 表の外枠（控えめなグレー）
+            ctx.strokeStyle = '#CBD5E1';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(tablePadding, tableTop, tableWidth, cellHeight * rows);
+
+            // セルの描画
+            ctx.textAlign = 'left';
+            summaryData.forEach((m, index) => {
+                const col = index % cols;
+                const row = Math.floor(index / cols);
+                const x = tablePadding + col * cellWidth;
+                const y = tableTop + row * cellHeight;
+
+                // セルの罫線（薄いグレー）
+                ctx.strokeStyle = '#E2E8F0';
+                ctx.lineWidth = 0.5;
+                
+                // 縦線（最後の列以外）
+                if (col < cols - 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + cellWidth, y);
+                    ctx.lineTo(x + cellWidth, y + cellHeight);
+                    ctx.stroke();
+                }
+                
+                // 横線（最後の行以外）
+                if (row < rows - 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y + cellHeight);
+                    ctx.lineTo(x + cellWidth, y + cellHeight);
+                    ctx.stroke();
+                }
+
+                // セルの背景（白）
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(x + 1, y + 1, cellWidth - 2, cellHeight - 2);
+
+                // チェック済みの背景（ごく薄いティール）
+                if (m.checked) {
+                    ctx.fillStyle = '#F0FDFA';
+                    ctx.fillRect(x + 1, y + 1, cellWidth - 2, cellHeight - 2);
+                }
+
+                // テキストの垂直位置を計算（中央揃え）
+                let textLines = 2;
+                if (m.afterPartyFee > 0) textLines++;
+                if (m.afterPartyNote) textLines++;
+                
+                const lineHeight = 25;
+                const totalTextHeight = textLines * lineHeight;
+                const startY = y + (cellHeight - totalTextHeight) / 2;
+
+                // 名前（ダークグレー）
+                ctx.fillStyle = '#1E293B';
+                ctx.font = 'bold 26px "Noto Sans JP", sans-serif';
+                ctx.fillText(m.name, x + 15, startY + 20);
+
+                // 金額（アクセントカラー: ティール）
+                ctx.fillStyle = '#0D9488';
+                ctx.font = 'bold 32px "Noto Sans JP", sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(`¥${m.total.toLocaleString()}`, x + cellWidth - 15, startY + 20);
+                ctx.textAlign = 'left';
+
+                // 内訳
+                let currentY = startY + 45;
+                if (m.afterPartyFee > 0) {
+                    ctx.fillStyle = '#64748B';
+                    ctx.font = '15px "Noto Sans JP", sans-serif';
+                    const breakdown = `(大会¥${m.tournamentFee.toLocaleString()} + 打ち上げ¥${m.afterPartyFee.toLocaleString()})`;
+                    ctx.fillText(breakdown, x + 15, currentY);
+                    currentY += 20;
+                    
+                    // 備考
+                    if (m.afterPartyNote) {
+                        ctx.fillStyle = '#94A3B8';
+                        ctx.font = '13px "Noto Sans JP", sans-serif';
+                        ctx.fillText(`※${m.afterPartyNote}`, x + 15, currentY);
+                    }
+                } else {
+                    ctx.fillStyle = '#64748B';
+                    ctx.font = '15px "Noto Sans JP", sans-serif';
+                    ctx.fillText(`(大会¥${m.tournamentFee.toLocaleString()})`, x + 15, currentY);
+                }
+
+                // チェックマーク（ティール）
+                if (m.checked) {
+                    ctx.fillStyle = '#14B8A6';
+                    ctx.font = 'bold 32px sans-serif';
+                    ctx.textAlign = 'right';
+                    ctx.fillText('✓', x + cellWidth - 15, y + cellHeight / 2 + 10);
+                    ctx.textAlign = 'left';
+                }
+            });
+
+            canvas.style.display = 'block';
+            document.getElementById('downloadBtn').classList.remove('hidden');
+        }
+
+        // 画像ダウンロード
+        function downloadImage() {
+            const canvas = document.getElementById('imageCanvas');
+            const tournament = tournaments.find(t => t.id === currentTournamentId);
+
+            const link = document.createElement('a');
+            link.download = `${tournament.name}_${tournament.date}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        // 大会完了
+        function completeTournament() {
+            if (confirm('この大会を完了済みにしますか？')) {
+                alert('✅ 大会が完了しました！お疲れ様でした！');
+                backToTournamentList();
+            }
+        }
+
+        // roundRect polyfill
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, width, height, radius) {
+                this.beginPath();
+                this.moveTo(x + radius, y);
+                this.lineTo(x + width - radius, y);
+                this.quadraticCurveTo(x + width, y, x + width, y + radius);
+                this.lineTo(x + width, y + height - radius);
+                this.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+                this.lineTo(x + radius, y + height);
+                this.quadraticCurveTo(x, y + height, x, y + height - radius);
+                this.lineTo(x, y + radius);
+                this.quadraticCurveTo(x, y, x + radius, y);
+                this.closePath();
+            };
+        }
+
+        init();
+    </script>
+</body>
+</html>
