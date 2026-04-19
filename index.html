@@ -1196,15 +1196,27 @@
 
         // データ読み込み
         function loadData() {
-            const savedTournaments = localStorage.getItem('nimataku_tournaments');
-            if (savedTournaments) {
-                tournaments = JSON.parse(savedTournaments);
+            try {
+                const savedTournaments = localStorage.getItem('nimataku_tournaments');
+                if (savedTournaments) {
+                    tournaments = JSON.parse(savedTournaments);
+                }
+            } catch (e) {
+                console.warn('大会データの読み込みに失敗しました。データをリセットします。', e);
+                tournaments = [];
             }
             
-            const savedMembers = localStorage.getItem('nimataku_global_members');
-            if (savedMembers) {
-                globalMembers = JSON.parse(savedMembers);
-            } else {
+            try {
+                const savedMembers = localStorage.getItem('nimataku_global_members');
+                if (savedMembers) {
+                    globalMembers = JSON.parse(savedMembers);
+                }
+            } catch (e) {
+                console.warn('メンバーデータの読み込みに失敗しました。データをリセットします。', e);
+                globalMembers = [];
+            }
+            
+            if (globalMembers.length === 0) {
                 // 初期メンバーデータ（エクセルの「ひな形」シートから）
                 globalMembers = [
                     { "id": "1000", "name": "生越 拓郎" },
@@ -1402,6 +1414,15 @@
 
         // 次のフェーズへ
         function nextPhase(nextPhaseNum) {
+            // フェーズ1からの遷移時に必須入力チェック
+            if (nextPhaseNum === 2) {
+                const name = document.getElementById('tournamentName')?.value.trim();
+                const date = document.getElementById('tournamentDate')?.value;
+                const type = document.querySelector('input[name="tournamentType"]:checked');
+                if (!name) { alert('大会名を入力してください'); return; }
+                if (!date) { alert('開催日を選択してください'); return; }
+                if (!type) { alert('大会種別を選択してください'); return; }
+            }
             saveTournamentData();
             showPhase(nextPhaseNum);
         }
@@ -2811,8 +2832,16 @@
                     // 2人団体のチーム数計算
                     teamCount = participantCount <= 3 ? 1 : Math.ceil(participantCount / 2);
                 } else {
-                    // 4人団体のチーム数計算
-                    teamCount = participantCount <= 7 ? 1 : Math.ceil(participantCount / 4);
+                    // 4人団体のチーム数計算（renderTeamFormationPhaseと同一ロジック）
+                    if (participantCount <= 7) {
+                        teamCount = 1;
+                    } else {
+                        teamCount = Math.ceil(participantCount / 5);
+                        const avgMembersPerTeam = participantCount / teamCount;
+                        if (avgMembersPerTeam < 4) {
+                            teamCount = Math.floor(participantCount / 4);
+                        }
+                    }
                 }
                 
                 const totalTeamFee = teamCount * tournament.fees.teamPerTeam;
@@ -2847,9 +2876,17 @@
             const tournament = tournaments.find(t => t.id === currentTournamentId);
             if (!tournament) return;
 
+            const participatingMembers = tournament.members.filter(m => m.participating !== false);
+            let memberLines = '';
+            participatingMembers.forEach(m => {
+                const total = calculateMemberTotal(tournament, m);
+                memberLines += `\n${m.name}：¥${total.toLocaleString()}`;
+            });
+
             const message = `おつかれさまです。
 大会費用精算の連絡です。
-名前の横にある金額を、おごしまで送金お願いします！`;
+名前の横にある金額を、おごしまで送金お願いします！
+${memberLines}`;
 
             document.getElementById('settlementMessagePreview').textContent = message;
         }
