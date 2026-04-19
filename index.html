@@ -1162,6 +1162,39 @@
         let currentTournamentId = null;
         let currentPhase = 0;
         let editingMemberId = null;
+        let draftTournament = null; // 新規作成中の未確定大会
+
+        // ========== ユーティリティ関数 ==========
+
+        // HTML エスケープ（XSS 対策）
+        function escapeHtml(str) {
+            if (str == null) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // 一意な ID を生成
+        function generateId() {
+            if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+                return crypto.randomUUID();
+            }
+            // フォールバック（古いブラウザ用）
+            return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        }
+
+        // Fisher-Yates シャッフル（一様ランダム）
+        function fisherYatesShuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
 
         // クリップボードへのコピー用フォールバック関数
         function fallbackCopyText(text, label) {
@@ -1196,23 +1229,51 @@
 
         // データ読み込み
         function loadData() {
+            // 大会データ
             try {
                 const savedTournaments = localStorage.getItem('nimataku_tournaments');
                 if (savedTournaments) {
                     tournaments = JSON.parse(savedTournaments);
+                    // 配列であることを保証
+                    if (!Array.isArray(tournaments)) {
+                        throw new Error('tournaments は配列ではありません');
+                    }
                 }
             } catch (e) {
-                console.warn('大会データの読み込みに失敗しました。データをリセットします。', e);
+                // 破損データは別キーにバックアップしてから初期化
+                const raw = localStorage.getItem('nimataku_tournaments');
+                if (raw) {
+                    const backupKey = `nimataku_tournaments_broken_${Date.now()}`;
+                    try {
+                        localStorage.setItem(backupKey, raw);
+                        console.warn(`大会データが破損していたため ${backupKey} にバックアップしました`, e);
+                    } catch (backupErr) {
+                        console.error('バックアップにも失敗しました', backupErr);
+                    }
+                }
                 tournaments = [];
             }
             
+            // メンバーデータ
             try {
                 const savedMembers = localStorage.getItem('nimataku_global_members');
                 if (savedMembers) {
                     globalMembers = JSON.parse(savedMembers);
+                    if (!Array.isArray(globalMembers)) {
+                        throw new Error('globalMembers は配列ではありません');
+                    }
                 }
             } catch (e) {
-                console.warn('メンバーデータの読み込みに失敗しました。データをリセットします。', e);
+                const raw = localStorage.getItem('nimataku_global_members');
+                if (raw) {
+                    const backupKey = `nimataku_global_members_broken_${Date.now()}`;
+                    try {
+                        localStorage.setItem(backupKey, raw);
+                        console.warn(`メンバーデータが破損していたため ${backupKey} にバックアップしました`, e);
+                    } catch (backupErr) {
+                        console.error('バックアップにも失敗しました', backupErr);
+                    }
+                }
                 globalMembers = [];
             }
             
@@ -1246,8 +1307,18 @@
 
         // データ保存
         function saveData() {
-            localStorage.setItem('nimataku_tournaments', JSON.stringify(tournaments));
-            localStorage.setItem('nimataku_global_members', JSON.stringify(globalMembers));
+            try {
+                localStorage.setItem('nimataku_tournaments', JSON.stringify(tournaments));
+                localStorage.setItem('nimataku_global_members', JSON.stringify(globalMembers));
+            } catch (e) {
+                console.error('データ保存に失敗しました', e);
+                // QuotaExceededError など
+                if (e.name === 'QuotaExceededError' || e.code === 22) {
+                    alert('⚠️ ストレージ容量の上限に達しました。不要な大会データを削除してください。');
+                } else {
+                    alert('⚠️ データ保存に失敗しました。ブラウザのプライベートモードやストレージ設定を確認してください。');
+                }
+            }
         }
 
         // 苗字のみを取得（フェーズ5以降用）
@@ -1258,14 +1329,19 @@
             return parts[0];
         }
 
+        // アクティブなグローバルメンバーのみ取得（archived でないもの）
+        function getActiveGlobalMembers() {
+            return globalMembers.filter(m => !m.archived);
+        }
+
         // 大会リスト表示
         function renderTournamentList() {
             const container = document.getElementById('tournamentListContainer');
             
-            // メンバー数を更新
+            // メンバー数を更新（アクティブメンバーのみ）
             const memberCountEl = document.getElementById('memberCount');
             if (memberCountEl) {
-                memberCountEl.textContent = globalMembers.length;
+                memberCountEl.textContent = getActiveGlobalMembers().length;
             }
             
             if (tournaments.length === 0) {
@@ -1292,15 +1368,18 @@
                         
                         return `
                             <div class="tournament-card">
-                                <div onclick="openTournament('${t.id}')" style="flex: 1; cursor: pointer;">
-                                    <div class="tournament-name">${t.name}</div>
+                                <div onclick="openTournament('${escapeHtml(t.id)}')" style="flex: 1; cursor: pointer;">
+                                    <div class="tournament-name">
+                                        ${escapeHtml(t.name)}
+                                        ${t.status === 'completed' ? '<span style="display: inline-block; background: var(--success); color: white; font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; margin-left: 0.5rem; vertical-align: middle;">完了</span>' : ''}
+                                    </div>
                                     <div class="tournament-info">
-                                        <span>📅 ${t.date}</span>
+                                        <span>📅 ${escapeHtml(t.date)}</span>
                                         <span>🏓 ${typeLabels[t.type] || '未設定'}</span>
                                         <span>👥 ${t.members.length}名登録</span>
                                     </div>
                                 </div>
-                                <button class="btn btn-danger btn-small" onclick="event.stopPropagation(); deleteTournament('${t.id}')" style="margin-left: 1rem;">
+                                <button class="btn btn-danger btn-small" onclick="event.stopPropagation(); deleteTournament('${escapeHtml(t.id)}')" style="margin-left: 1rem;">
                                     🗑️ 削除
                                 </button>
                             </div>
@@ -1312,11 +1391,9 @@
 
         // 大会登録画面表示
         function showTournamentRegistration() {
-            currentTournamentId = Date.now().toString();
-            currentPhase = 1;
-            
-            const newTournament = {
-                id: currentTournamentId,
+            // 既存のドラフトがあればクリーンアップ
+            draftTournament = {
+                id: generateId(),
                 name: '',
                 date: '',
                 type: '',
@@ -1330,11 +1407,29 @@
                     associationFee: 0
                 }
             };
-            
-            tournaments.push(newTournament);
-            saveData();
-            
+            currentTournamentId = draftTournament.id;
+            currentPhase = 1;
+            // まだ tournaments 配列には push しない
             showPhase(1);
+        }
+
+        // ドラフトを取得（まだ保存されていない新規大会）または保存済みの大会を取得
+        function getCurrentTournament() {
+            if (draftTournament && draftTournament.id === currentTournamentId) {
+                return draftTournament;
+            }
+            return tournaments.find(t => t.id === currentTournamentId);
+        }
+
+        // ドラフトを確定（必要な最低条件を満たしたら tournaments に入れる）
+        function commitDraftIfReady() {
+            if (!draftTournament) return;
+            // 最低限「大会名」または「日付」または「種別」のいずれかが入力されていれば確定
+            const hasContent = draftTournament.name || draftTournament.date || draftTournament.type;
+            if (hasContent) {
+                tournaments.push(draftTournament);
+                draftTournament = null;
+            }
         }
 
         // 大会を開く
@@ -1436,6 +1531,8 @@
         // 大会リストに戻る
         function backToTournamentList() {
             saveTournamentData();
+            // 確定しなかったドラフトは破棄
+            draftTournament = null;
             currentTournamentId = null;
             currentPhase = 0;
             
@@ -1474,8 +1571,9 @@
         // グローバルメンバーリスト表示
         function renderGlobalMemberList() {
             const container = document.getElementById('globalMemberListContainer');
+            const activeMembers = getActiveGlobalMembers();
             
-            if (globalMembers.length === 0) {
+            if (activeMembers.length === 0) {
                 container.innerHTML = `
                     <div class="info-box" style="margin-top: 1rem;">
                         メンバーを追加してください
@@ -1485,16 +1583,16 @@
             }
 
             container.innerHTML = `
-                <div class="section-title" style="margin-top: 1rem;">登録メンバー (${globalMembers.length}名)</div>
+                <div class="section-title" style="margin-top: 1rem;">登録メンバー (${activeMembers.length}名)</div>
                 <div class="member-list">
-                    ${globalMembers.map(m => `
+                    ${activeMembers.map(m => `
                         <div class="member-item">
                             <div class="member-info">
-                                <div class="member-name">${m.name}</div>
+                                <div class="member-name">${escapeHtml(m.name)}</div>
                             </div>
                             <div class="member-actions">
-                                <button class="icon-btn" onclick="editGlobalMember('${m.id}')" title="編集">✏️</button>
-                                <button class="icon-btn delete" onclick="deleteGlobalMember('${m.id}')" title="削除">🗑️</button>
+                                <button class="icon-btn" onclick="editGlobalMember('${escapeHtml(m.id)}')" title="編集">✏️</button>
+                                <button class="icon-btn delete" onclick="deleteGlobalMember('${escapeHtml(m.id)}')" title="削除">🗑️</button>
                             </div>
                         </div>
                     `).join('')}
@@ -1512,8 +1610,14 @@
                 return;
             }
 
+            // 重複チェック（アクティブメンバー内のみ）
+            const duplicate = getActiveGlobalMembers().find(m => m.name === name);
+            if (duplicate && !confirm(`「${name}」は既に登録されています。\nそれでも追加しますか？`)) {
+                return;
+            }
+
             const member = {
-                id: Date.now().toString(),
+                id: generateId(),
                 name: name
             };
 
@@ -1535,16 +1639,18 @@
             document.getElementById('editMemberModal').classList.add('show');
         }
 
-        // グローバルメンバー削除
+        // グローバルメンバー削除（論理削除）
         function deleteGlobalMember(memberId) {
-            if (!confirm('このメンバーを削除しますか？\n※ 既存の大会からも削除されます')) return;
+            if (!confirm('このメンバーを削除しますか？\n※ 過去の大会記録は保持されます')) return;
 
-            globalMembers = globalMembers.filter(m => m.id !== memberId);
+            const member = globalMembers.find(m => m.id === memberId);
+            if (!member) return;
+
+            // 論理削除: archived フラグを立てるだけ
+            member.archived = true;
+            member.archivedAt = new Date().toISOString();
             
-            // 既存の大会からも削除
-            tournaments.forEach(tournament => {
-                tournament.members = tournament.members.filter(m => m.globalId !== memberId);
-            });
+            // 過去の大会データは一切触らない
             
             saveData();
             renderGlobalMemberList();
@@ -1552,7 +1658,7 @@
 
         // 大会データ保存
         function saveTournamentData() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             // フェーズ1のデータ
@@ -1566,6 +1672,8 @@
                 tournament.type = selectedType.value;
             }
 
+            // ドラフトなら確定判定
+            commitDraftIfReady();
             saveData();
         }
 
@@ -1574,15 +1682,18 @@
             const member = globalMembers.find(m => m.id === editingMemberId);
             if (!member) return;
 
-            member.name = document.getElementById('editMemberName').value.trim();
+            const newName = document.getElementById('editMemberName').value.trim();
+            
+            // 空名チェック
+            if (!newName) {
+                alert('名前を入力してください');
+                return;
+            }
 
-            // 既存の大会のメンバー名も更新
-            tournaments.forEach(tournament => {
-                const tournamentMember = tournament.members.find(m => m.globalId === editingMemberId);
-                if (tournamentMember) {
-                    tournamentMember.name = member.name;
-                }
-            });
+            member.name = newName;
+
+            // 過去大会の tournamentMember.name は意図的に書き換えない
+            // (大会時点のスナップショットとして保持する)
 
             saveData();
             closeEditModal();
@@ -1597,12 +1708,13 @@
 
         // メンバー選択フェーズ表示
         function renderMemberPhase() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const container = document.getElementById('memberSelectionContainer');
+            const activeMembers = getActiveGlobalMembers();
             
-            if (globalMembers.length === 0) {
+            if (activeMembers.length === 0) {
                 container.innerHTML = `
                     <div class="warning-box">
                         ⚠️ メンバーが登録されていません。<br>
@@ -1614,16 +1726,22 @@
 
             // 大会に紐付いているメンバーのIDリストを取得
             const selectedMemberIds = tournament.members.map(m => m.globalId);
+            
+            // 選択済みだが archived されたメンバーも表示する（チェックを外せるように）
+            const archivedSelectedMembers = globalMembers.filter(m => 
+                m.archived && selectedMemberIds.includes(m.id)
+            );
+            const displayMembers = [...activeMembers, ...archivedSelectedMembers];
 
             container.innerHTML = `
-                <div class="section-title">メンバー選択 (${globalMembers.length}名中${selectedMemberIds.length}名選択)</div>
+                <div class="section-title">メンバー選択 (${activeMembers.length}名中${selectedMemberIds.filter(id => activeMembers.some(m => m.id === id)).length}名選択)</div>
                 <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-                    ${globalMembers.map(m => `
+                    ${displayMembers.map(m => `
                         <div class="checkbox-group">
-                            <input type="checkbox" id="member_${m.id}" 
+                            <input type="checkbox" id="member_${escapeHtml(m.id)}" 
                                    ${selectedMemberIds.includes(m.id) ? 'checked' : ''}
-                                   onchange="toggleMemberSelection('${m.id}')">
-                            <label class="checkbox-label" for="member_${m.id}">${m.name}</label>
+                                   onchange="toggleMemberSelection('${escapeHtml(m.id)}')">
+                            <label class="checkbox-label" for="member_${escapeHtml(m.id)}">${escapeHtml(m.name)}${m.archived ? ' <span style="color: var(--text-light); font-size: 0.75rem;">(削除済み)</span>' : ''}</label>
                         </div>
                     `).join('')}
                 </div>
@@ -1632,7 +1750,7 @@
 
         // メンバー選択切り替え
         function toggleMemberSelection(globalMemberId) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const globalMember = globalMembers.find(m => m.id === globalMemberId);
@@ -1646,7 +1764,7 @@
             } else {
                 // 選択されていない場合は追加
                 tournament.members.push({
-                    id: Date.now().toString(),
+                    id: generateId(),
                     globalId: globalMemberId,
                     name: globalMember.name,
                     participating: true
@@ -1659,7 +1777,7 @@
 
         // 費用設定フェーズ表示
         function renderFeePhase() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             if (!tournament.fees) {
@@ -1731,7 +1849,7 @@
 
         // 費用更新
         function updateFees() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const feeAmount = parseInt(document.getElementById('feeAmount').value) || 0;
@@ -1753,7 +1871,7 @@
 
         // 案内文フェーズ表示
         function renderAnnouncementPhase() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             renderAnnouncementMessage();
@@ -1761,7 +1879,7 @@
 
         // 案内文生成
         function renderAnnouncementMessage() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const typeLabels = {
@@ -1856,7 +1974,7 @@
 
         // チーム/ペア編成フェーズ表示
         function renderTeamFormationPhase() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const container = document.getElementById('teamFormationContainer');
@@ -1914,7 +2032,7 @@
                                     <label>メンバー1</label>
                                     <select class="form-input" onchange="updateTeamMember(${index}, 0, this.value)">
                                         ${participatingMembers.map(m => 
-                                            `<option value="${m.id}" ${m.id === team.members[0] ? 'selected' : ''}>${getLastName(m.name)}</option>`
+                                            `<option value="${escapeHtml(m.id)}" ${m.id === team.members[0] ? 'selected' : ''}>${escapeHtml(getLastName(m.name))}</option>`
                                         ).join('')}
                                     </select>
                                 </div>
@@ -1922,13 +2040,13 @@
                                     <label>メンバー2</label>
                                     <select class="form-input" onchange="updateTeamMember(${index}, 1, this.value)">
                                         ${participatingMembers.map(m => 
-                                            `<option value="${m.id}" ${m.id === team.members[1] ? 'selected' : ''}>${getLastName(m.name)}</option>`
+                                            `<option value="${escapeHtml(m.id)}" ${m.id === team.members[1] ? 'selected' : ''}>${escapeHtml(getLastName(m.name))}</option>`
                                         ).join('')}
                                     </select>
                                 </div>
                             </div>
                             <div style="font-weight: 500; margin-top: 0.5rem; color: var(--secondary);">
-                                ${getLastName(member1?.name) || '未選択'} ・ ${getLastName(member2?.name) || '未選択'}組
+                                ${escapeHtml(getLastName(member1?.name)) || '未選択'} ・ ${escapeHtml(getLastName(member2?.name)) || '未選択'}組
                             </div>
                         </div>
                     `;
@@ -1991,7 +2109,7 @@
                                 <select class="form-input" onchange="updateTeamMember(${teamIndex}, ${i}, this.value)">
                                     <option value="">未選択</option>
                                     ${participatingMembers.map(m => 
-                                        `<option value="${m.id}" ${m.id === memberId ? 'selected' : ''}>${getLastName(m.name)}</option>`
+                                        `<option value="${escapeHtml(m.id)}" ${m.id === memberId ? 'selected' : ''}>${escapeHtml(getLastName(m.name))}</option>`
                                     ).join('')}
                                 </select>
                             </div>
@@ -2008,7 +2126,7 @@
 
                     html += `
                             <div style="font-weight: 500; margin-top: 0.5rem; color: var(--secondary);">
-                                ${memberNames || '未編成'}
+                                ${escapeHtml(memberNames) || '未編成'}
                             </div>
                         </div>
                     `;
@@ -2040,7 +2158,7 @@
 
         // チーム決定メッセージを生成
         function generateTeamMessage() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament || !tournament.formation || tournament.formation.teams.length === 0) return;
 
             const participatingMembers = tournament.members.filter(m => m.participating !== false);
@@ -2098,7 +2216,7 @@
             if (tournament.type === 'doubles') {
                 // ダブルス: 2人ペア
                 const pairCount = Math.floor(participatingMembers.length / 2);
-                const shuffled = [...participatingMembers].sort(() => Math.random() - 0.5);
+                const shuffled = fisherYatesShuffle(participatingMembers);
                 
                 for (let i = 0; i < pairCount; i++) {
                     tournament.formation.teams.push({
@@ -2107,7 +2225,7 @@
                 }
             } else {
                 // 団体戦: 正しいチーム数を計算して編成
-                const shuffled = [...participatingMembers].sort(() => Math.random() - 0.5);
+                const shuffled = fisherYatesShuffle(participatingMembers);
                 const totalMembers = shuffled.length;
                 
                 // チーム数を計算
@@ -2156,7 +2274,7 @@
 
         // 自動編成
         function autoFormTeams() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             if (confirm('ランダムに自動編成しますか？')) {
@@ -2167,7 +2285,7 @@
 
         // 編成リセット
         function resetFormation() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             if (confirm('編成をリセットしますか？')) {
@@ -2179,7 +2297,7 @@
 
         // チームメンバー更新
         function updateTeamMember(teamIndex, memberIndex, memberId) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament || !tournament.formation) return;
 
             tournament.formation.teams[teamIndex].members[memberIndex] = memberId;
@@ -2189,7 +2307,7 @@
 
         // 成績記録フェーズ表示
         function renderResultsPhase() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const container = document.getElementById('resultsContainer');
@@ -2278,13 +2396,13 @@
                     
                     html += `
                         <div class="card" style="margin-bottom: 1rem;">
-                            <div class="section-title">${teamName}（${teamMemberNames}）</div>
+                            <div class="section-title">${escapeHtml(teamName)}（${escapeHtml(teamMemberNames)}）</div>
                             <div class="form-group">
                                 <label>予選リーグ順位</label>
                                 <input type="number" 
                                        class="form-input" 
                                        placeholder="例: 1" 
-                                       value="${entry.preliminaryRank || ''}"
+                                       value="${escapeHtml(entry.preliminaryRank || '')}"
                                        onchange="updateResult(${i}, 'preliminaryRank', this.value)">
                             </div>
                             <div class="form-row">
@@ -2293,7 +2411,7 @@
                                     <input type="number" 
                                            class="form-input" 
                                            placeholder="0" 
-                                           value="${entry.preliminaryWins || ''}"
+                                           value="${escapeHtml(entry.preliminaryWins || '')}"
                                            onchange="updateResult(${i}, 'preliminaryWins', this.value)">
                                 </div>
                                 <div class="form-group" style="flex: 1;">
@@ -2301,7 +2419,7 @@
                                     <input type="number" 
                                            class="form-input" 
                                            placeholder="0" 
-                                           value="${entry.preliminaryLosses || ''}"
+                                           value="${escapeHtml(entry.preliminaryLosses || '')}"
                                            onchange="updateResult(${i}, 'preliminaryLosses', this.value)">
                                 </div>
                             </div>
@@ -2310,7 +2428,7 @@
                                 <input type="text" 
                                        class="form-input" 
                                        placeholder="例: 優勝 / 準優勝 / ベスト4 / 1回戦敗退" 
-                                       value="${entry.tournamentResult || ''}"
+                                       value="${escapeHtml(entry.tournamentResult || '')}"
                                        onchange="updateResult(${i}, 'tournamentResult', this.value)">
                             </div>
                         </div>
@@ -2356,13 +2474,13 @@
                     
                     html += `
                         <div class="card" style="margin-bottom: 1rem;">
-                            <div class="section-title">${pairNames}組</div>
+                            <div class="section-title">${escapeHtml(pairNames)}組</div>
                             <div class="form-group">
                                 <label>予選リーグ順位</label>
                                 <input type="number" 
                                        class="form-input" 
                                        placeholder="例: 1" 
-                                       value="${entry.preliminaryRank || ''}"
+                                       value="${escapeHtml(entry.preliminaryRank || '')}"
                                        onchange="updateResult(${i}, 'preliminaryRank', this.value)">
                             </div>
                             <div class="form-row">
@@ -2371,7 +2489,7 @@
                                     <input type="number" 
                                            class="form-input" 
                                            placeholder="0" 
-                                           value="${entry.preliminaryWins || ''}"
+                                           value="${escapeHtml(entry.preliminaryWins || '')}"
                                            onchange="updateResult(${i}, 'preliminaryWins', this.value)">
                                 </div>
                                 <div class="form-group" style="flex: 1;">
@@ -2379,7 +2497,7 @@
                                     <input type="number" 
                                            class="form-input" 
                                            placeholder="0" 
-                                           value="${entry.preliminaryLosses || ''}"
+                                           value="${escapeHtml(entry.preliminaryLosses || '')}"
                                            onchange="updateResult(${i}, 'preliminaryLosses', this.value)">
                                 </div>
                             </div>
@@ -2388,7 +2506,7 @@
                                 <input type="text" 
                                        class="form-input" 
                                        placeholder="例: 優勝 / 準優勝 / ベスト4 / 1回戦敗退" 
-                                       value="${entry.tournamentResult || ''}"
+                                       value="${escapeHtml(entry.tournamentResult || '')}"
                                        onchange="updateResult(${i}, 'tournamentResult', this.value)">
                             </div>
                         </div>
@@ -2415,13 +2533,13 @@
                     
                     html += `
                         <div class="card" style="margin-bottom: 1rem;">
-                            <div class="section-title">${lastName}</div>
+                            <div class="section-title">${escapeHtml(lastName)}</div>
                             <div class="form-group">
                                 <label>予選リーグ順位</label>
                                 <input type="number" 
                                        class="form-input" 
                                        placeholder="例: 1" 
-                                       value="${entry.preliminaryRank || ''}"
+                                       value="${escapeHtml(entry.preliminaryRank || '')}"
                                        onchange="updateResult(${i}, 'preliminaryRank', this.value)">
                             </div>
                             <div class="form-row">
@@ -2430,7 +2548,7 @@
                                     <input type="number" 
                                            class="form-input" 
                                            placeholder="0" 
-                                           value="${entry.preliminaryWins || ''}"
+                                           value="${escapeHtml(entry.preliminaryWins || '')}"
                                            onchange="updateResult(${i}, 'preliminaryWins', this.value)">
                                 </div>
                                 <div class="form-group" style="flex: 1;">
@@ -2438,7 +2556,7 @@
                                     <input type="number" 
                                            class="form-input" 
                                            placeholder="0" 
-                                           value="${entry.preliminaryLosses || ''}"
+                                           value="${escapeHtml(entry.preliminaryLosses || '')}"
                                            onchange="updateResult(${i}, 'preliminaryLosses', this.value)">
                                 </div>
                             </div>
@@ -2447,7 +2565,7 @@
                                 <input type="text" 
                                        class="form-input" 
                                        placeholder="例: 優勝 / 準優勝 / ベスト4 / 1回戦敗退" 
-                                       value="${entry.tournamentResult || ''}"
+                                       value="${escapeHtml(entry.tournamentResult || '')}"
                                        onchange="updateResult(${i}, 'tournamentResult', this.value)">
                             </div>
                         </div>
@@ -2460,7 +2578,7 @@
                 <div class="card">
                     <div class="section-title">結果メッセージプレビュー</div>
                     <div class="message-preview" id="resultsMessagePreview">
-                        ${generateResultsMessage(tournament)}
+                        ${escapeHtml(generateResultsMessage(tournament))}
                     </div>
                     <button class="btn btn-secondary btn-small" onclick="copyResultsMessage()">
                         📋 結果をコピー
@@ -2501,13 +2619,13 @@
                                     <label class="checkbox-label" style="flex: 1;">
                                         <input type="checkbox" 
                                                ${participant.checked ? 'checked' : ''}
-                                               onchange="toggleAfterPartyParticipant('${m.id}', this.checked)">
-                                        <span>${getLastName(m.name)}</span>
+                                               onchange="toggleAfterPartyParticipant('${escapeHtml(m.id)}', this.checked)">
+                                        <span>${escapeHtml(getLastName(m.name))}</span>
                                     </label>
                                     ${participant.checked ? `
                                         <div style="display: flex; gap: 0.5rem; align-items: center;">
                                             <select class="form-input" style="width: 80px;" 
-                                                    onchange="updateAfterPartyCount('${m.id}', this.value)">
+                                                    onchange="updateAfterPartyCount('${escapeHtml(m.id)}', this.value)">
                                                 ${[1,2,3,4,5].map(n => 
                                                     `<option value="${n}" ${participant.count === n ? 'selected' : ''}>${n}名</option>`
                                                 ).join('')}
@@ -2517,8 +2635,8 @@
                                                        class="form-input" 
                                                        style="width: 150px; font-size: 0.85rem;" 
                                                        placeholder="例: 奥さん分含む"
-                                                       value="${participant.note || ''}"
-                                                       onchange="updateAfterPartyNote('${m.id}', this.value)">
+                                                       value="${escapeHtml(participant.note || '')}"
+                                                       onchange="updateAfterPartyNote('${escapeHtml(m.id)}', this.value)">
                                             ` : ''}
                                         </div>
                                     ` : ''}
@@ -2539,7 +2657,7 @@
 
         // 成績更新関数
         function updateResult(index, field, value) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament || !tournament.results) return;
 
             if (!tournament.results.entries[index]) {
@@ -2588,7 +2706,7 @@
 
         // 結果メッセージをコピー
         function copyResultsMessage() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const message = generateResultsMessage(tournament);
@@ -2649,25 +2767,37 @@
 
         // 打ち上げ合計金額更新
         function updateAfterPartyTotal(value) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             if (!tournament.afterParty) {
                 tournament.afterParty = { totalAmount: 0, participants: {} };
             }
 
-            tournament.afterParty.totalAmount = parseInt(value) || 0;
+            tournament.afterParty.totalAmount = parseInt(value, 10) || 0;
             saveData();
 
-            // 表示を更新
-            document.getElementById('afterPartyCount').textContent = `${calculateTotalAfterPartyCount(tournament)}名`;
-            document.getElementById('afterPartyPerPerson').textContent = 
-                `¥${calculateAfterPartyPerPerson(tournament).toLocaleString()}`;
+            // サマリーのみ部分更新
+            updateAfterPartySummary();
+        }
+
+        // 打ち上げサマリー（合計人数 / 1人あたり）の部分更新
+        function updateAfterPartySummary() {
+            const tournament = getCurrentTournament();
+            if (!tournament) return;
+            const countEl = document.getElementById('afterPartyCount');
+            const perPersonEl = document.getElementById('afterPartyPerPerson');
+            if (countEl) {
+                countEl.textContent = `${calculateTotalAfterPartyCount(tournament)}名`;
+            }
+            if (perPersonEl) {
+                perPersonEl.textContent = `¥${calculateAfterPartyPerPerson(tournament).toLocaleString()}`;
+            }
         }
 
         // 打ち上げ参加者トグル
         function toggleAfterPartyParticipant(memberId, checked) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             if (!tournament.afterParty) {
@@ -2681,29 +2811,37 @@
             tournament.afterParty.participants[memberId].checked = checked;
             saveData();
             
-            // 再レンダリング
+            // チェック ON/OFF は表示要素（人数セレクト・備考入力）の出現自体が変わるため全再描画が必要
             renderResultsPhase();
         }
 
         // 打ち上げ参加人数更新
         function updateAfterPartyCount(memberId, count) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             if (!tournament.afterParty.participants[memberId]) {
                 tournament.afterParty.participants[memberId] = { checked: true, count: 1, note: '' };
             }
 
-            tournament.afterParty.participants[memberId].count = parseInt(count) || 1;
+            const newCount = parseInt(count, 10) || 1;
+            const oldCount = tournament.afterParty.participants[memberId].count;
+            tournament.afterParty.participants[memberId].count = newCount;
             saveData();
-            
-            // 再レンダリング
-            renderResultsPhase();
+
+            // count > 1 ⇔ count === 1 の境界を跨ぐ場合のみ備考欄の出現が変わる → 全再描画
+            // それ以外はサマリー部分更新のみ
+            const crossesBoundary = (oldCount === 1 && newCount > 1) || (oldCount > 1 && newCount === 1);
+            if (crossesBoundary) {
+                renderResultsPhase();
+            } else {
+                updateAfterPartySummary();
+            }
         }
 
         // 打ち上げ備考更新
         function updateAfterPartyNote(memberId, note) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             if (!tournament.afterParty.participants[memberId]) {
@@ -2712,11 +2850,12 @@
 
             tournament.afterParty.participants[memberId].note = note;
             saveData();
+            // 備考は表示に直接影響しないのでサマリー更新すら不要
         }
 
         // 成績更新
         function updateMemberResult(memberId, field, value) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const member = tournament.members.find(m => m.id === memberId);
@@ -2728,7 +2867,7 @@
 
         // 精算フェーズ表示
         function renderSettlementPhase() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             renderSettlementSummary();
@@ -2737,7 +2876,7 @@
 
         // 精算サマリー表示
         function renderSettlementSummary() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const participatingMembers = tournament.members.filter(m => m.participating !== false);
@@ -2767,16 +2906,16 @@
                 
                 let breakdown = '';
                 if (afterPartyFee > 0) {
-                    const noteText = afterPartyNote ? ` ※${afterPartyNote}` : '';
+                    const noteText = afterPartyNote ? ` ※${escapeHtml(afterPartyNote)}` : '';
                     breakdown = `<div style="font-size: 0.75rem; color: var(--text-light); margin-top: 0.25rem;">
                         大会¥${tournamentFee.toLocaleString()} + 打ち上げ¥${afterPartyFee.toLocaleString()}${noteText}
                     </div>`;
                 }
                 
                 return `
-                    <div class="summary-row ${m.checked ? 'checked' : ''}" onclick="toggleChecked('${m.id}')">
+                    <div class="summary-row ${m.checked ? 'checked' : ''}" onclick="toggleChecked('${escapeHtml(m.id)}')">
                         <div>
-                            <span class="summary-name">${m.name}</span>
+                            <span class="summary-name">${escapeHtml(m.name)}</span>
                             ${breakdown}
                         </div>
                         <span>
@@ -2790,7 +2929,7 @@
 
         // チェック切り替え
         function toggleChecked(memberId) {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const member = tournament.members.find(m => m.id === memberId);
@@ -2873,7 +3012,7 @@
 
         // 精算文表示
         function renderSettlementMessage() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const participatingMembers = tournament.members.filter(m => m.participating !== false);
@@ -2911,7 +3050,7 @@ ${memberLines}`;
 
         // 画像生成
         function generateImage() {
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
             if (!tournament) return;
 
             const canvas = document.getElementById('imageCanvas');
@@ -3090,7 +3229,7 @@ ${memberLines}`;
         // 画像ダウンロード
         function downloadImage() {
             const canvas = document.getElementById('imageCanvas');
-            const tournament = tournaments.find(t => t.id === currentTournamentId);
+            const tournament = getCurrentTournament();
 
             const link = document.createElement('a');
             link.download = `${tournament.name}_${tournament.date}.png`;
@@ -3100,10 +3239,17 @@ ${memberLines}`;
 
         // 大会完了
         function completeTournament() {
-            if (confirm('この大会を完了済みにしますか？')) {
-                alert('✅ 大会が完了しました！お疲れ様でした！');
-                backToTournamentList();
-            }
+            if (!confirm('この大会を完了済みにしますか？')) return;
+
+            const tournament = getCurrentTournament();
+            if (!tournament) return;
+
+            tournament.status = 'completed';
+            tournament.completedAt = new Date().toISOString();
+            saveData();
+
+            alert('✅ 大会が完了しました！お疲れ様でした！');
+            backToTournamentList();
         }
 
         // roundRect polyfill
